@@ -1,0 +1,20 @@
+# Web API & Server
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.18
+
+# Data Processing & Financial Analytics
+pandas>=2.2.3
+numpy>=2.1.0
+
+# Anomaly Detection & Evaluation
+scikit-learn>=1.6.0
+
+# Database (PostgreSQL + SQLAlchemy)
+sqlalchemy>=2.0.36
+psycopg2-binary>=2.9.10
+
+# Validation & Configuration
+pydantic>=2.10.0
+pydantic-settings>=2.6.0
+python-dotenv>=1.0.1

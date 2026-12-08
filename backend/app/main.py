@@ -1,0 +1,68 @@
+"""FastAPI application entry point for the Financial Intelligence Platform."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, status
+from fastapi.responses import JSONResponse
+
+from app.api.routes import analytics, anomalies, datasets
+from app.config import get_settings
+from app.database import check_db_connection, init_db
+from app.models.schemas import HealthResponse
+
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Ensure database tables exist when the API starts."""
+    init_db()
+    yield
+
+
+app = FastAPI(
+    title=settings.app_name,
+    version="0.1.0",
+    description=(
+        "Day 1 Backend API for financial transaction ingestion, validation, "
+        "PostgreSQL persistence, financial analytics, and Isolation Forest "
+        "unsupervised anomaly detection & imbalanced evaluation."
+    ),
+    lifespan=lifespan,
+)
+
+# Register modular API v1 routers
+API_V1_PREFIX = "/api/v1"
+app.include_router(datasets.router, prefix=API_V1_PREFIX)
+app.include_router(analytics.router, prefix=API_V1_PREFIX)
+app.include_router(anomalies.router, prefix=API_V1_PREFIX)
+
+
+@app.get(
+    "/health",
+    response_model=HealthResponse,
+    tags=["Health"],
+    summary="API and PostgreSQL health check",
+)
+def health_check() -> HealthResponse | JSONResponse:
+    try:
+        check_db_connection()
+        return HealthResponse(
+            status="ok",
+            app_name=settings.app_name,
+            environment=settings.app_env,
+            database="connected",
+        )
+    except RuntimeError as exc:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "status": "degraded",
+                "app_name": settings.app_name,
+                "environment": settings.app_env,
+                "database": str(exc),
+            },
+        )
