@@ -183,3 +183,40 @@ class AnomalyResult(Base):
     actual_class: Mapped[int] = mapped_column(SmallInteger, nullable=False)
 
     run: Mapped[AnomalyRun] = relationship(back_populates="results")
+
+
+class Document(Base):
+    """Metadata table for uploaded financial documents (PDF/TXT) in the RAG pipeline.
+
+    Full document text and chunk payloads are NOT duplicated in PostgreSQL;
+    raw files reside under data/documents/ and chunk vectors/text reside in Qdrant.
+    """
+
+    __tablename__ = "documents"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    stored_filename: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    file_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    file_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    uploaded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=_utc_now,
+        nullable=False,
+    )
+    indexed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    processing_status: Mapped[str] = mapped_column(
+        String(50),
+        default="uploaded",
+        nullable=False,
+        index=True,
+    )
+    page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    embedding_model: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(1000), nullable=True)

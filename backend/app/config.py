@@ -31,6 +31,21 @@ class Settings(BaseSettings):
     raw_data_dir: str = "data/raw"
     processed_data_dir: str = "data/processed"
 
+    # Day 2: RAG document storage, chunking, embeddings, and vector database
+    documents_dir: str = "data/documents"
+    max_document_size_mb: int = 20
+    chunk_size: int = 800
+    chunk_overlap: int = 150
+
+    embedding_provider: str = "local"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    gemini_api_key: str | None = None
+    openai_api_key: str | None = None
+
+    vector_db_path: str = "data/vector_store"
+    vector_db_collection: str = "financial_documents"
+    qdrant_url: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=str(PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",
@@ -62,6 +77,23 @@ class Settings(BaseSettings):
         """Return absolute path to the processed data directory."""
         path = Path(self.processed_data_dir)
         return path if path.is_absolute() else PROJECT_ROOT / path
+
+    @property
+    def resolved_documents_dir(self) -> Path:
+        """Return absolute path to the uploaded financial documents directory."""
+        path = Path(self.documents_dir)
+        return path if path.is_absolute() else PROJECT_ROOT / path
+
+    @property
+    def resolved_vector_db_path(self) -> Path:
+        """Return absolute path to local persistent Qdrant storage."""
+        path = Path(self.vector_db_path)
+        return path if path.is_absolute() else PROJECT_ROOT / path
+
+    @property
+    def max_document_size_bytes(self) -> int:
+        """Return maximum allowed upload size for documents in bytes."""
+        return self.max_document_size_mb * 1024 * 1024
 
 
 @lru_cache(maxsize=1)

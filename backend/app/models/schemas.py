@@ -118,3 +118,100 @@ class AnomalyResultsResponse(BaseModel):
 class ModelEvaluationResponse(BaseModel):
     run: AnomalyRunMetadata
     evaluation: dict[str, Any]
+
+
+# ---------------------------------------------------------------------------
+# Day 2: Document Intelligence & Semantic Retrieval Schemas
+# ---------------------------------------------------------------------------
+
+
+class DocumentMetadata(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    original_filename: str
+    file_type: str
+    file_size_bytes: int
+    uploaded_at: datetime
+    indexed_at: datetime | None = None
+    processing_status: str
+    page_count: int | None = None
+    chunk_count: int
+    embedding_model: str | None = None
+    error_message: str | None = None
+
+
+class DocumentUploadResponse(BaseModel):
+    message: str
+    document: DocumentMetadata
+
+
+class DocumentIndexRequest(BaseModel):
+    force_reindex: bool = Field(
+        default=False,
+        description="Re-extract, re-embed, and replace vectors even if already indexed unchanged.",
+    )
+    chunk_size: int | None = Field(
+        default=None,
+        ge=100,
+        le=4000,
+        description="Optional override for chunk size in characters (defaults to CHUNK_SIZE).",
+    )
+    chunk_overlap: int | None = Field(
+        default=None,
+        ge=0,
+        le=2000,
+        description="Optional override for chunk overlap in characters (defaults to CHUNK_OVERLAP).",
+    )
+
+
+class DocumentIndexResponse(BaseModel):
+    message: str
+    already_indexed: bool
+    chunks_indexed: int
+    warnings: list[str] = Field(default_factory=list)
+    document: DocumentMetadata
+
+
+class DocumentSearchRequest(BaseModel):
+    query: str = Field(
+        ...,
+        min_length=2,
+        max_length=1000,
+        description="Natural-language financial question to search across indexed documents.",
+    )
+    top_k: int = Field(
+        default=5,
+        ge=1,
+        le=20,
+        description="Maximum number of semantically similar passages to retrieve.",
+    )
+    document_id: str | None = Field(
+        default=None,
+        description="Optional document ID to restrict semantic search to a single document.",
+    )
+    min_score: float | None = Field(
+        default=None,
+        ge=-1.0,
+        le=1.0,
+        description="Optional minimum cosine similarity score threshold.",
+    )
+
+
+class RetrievedPassageSchema(BaseModel):
+    chunk_id: str
+    document_id: str
+    document_name: str
+    page_number: int | None = None
+    chunk_index: int
+    similarity_score: float
+    text: str
+
+
+class DocumentSearchResponse(BaseModel):
+    query: str
+    document_id_filter: str | None = None
+    total_results: int
+    embedding_model: str
+    retrieval_note: str
+    results: list[RetrievedPassageSchema]

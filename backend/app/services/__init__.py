@@ -13,15 +13,35 @@ from app.services.dataset_service import (
     list_datasets,
     upload_and_ingest_csv,
 )
+from app.services.document_service import (
+    DocumentTooLargeError,
+    DocumentValidationError,
+    get_document_or_raise,
+    index_document,
+    list_documents,
+    upload_document,
+)
+from app.services.retrieval_service import (
+    SemanticRetrievalService,
+    search_documents,
+)
 
 __all__ = [
+    "DocumentTooLargeError",
+    "DocumentValidationError",
     "ResourceNotFoundError",
+    "SemanticRetrievalService",
     "execute_anomaly_detection",
     "get_anomaly_results",
     "get_dataset_summary",
+    "get_document_or_raise",
     "get_model_evaluation",
     "get_or_compute_financial_analysis",
+    "index_document",
     "list_anomaly_runs",
     "list_datasets",
+    "list_documents",
+    "search_documents",
     "upload_and_ingest_csv",
+    "upload_document",
 ]
