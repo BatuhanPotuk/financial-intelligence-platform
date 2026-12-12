@@ -215,3 +215,66 @@ class DocumentSearchResponse(BaseModel):
     embedding_model: str
     retrieval_note: str
     results: list[RetrievedPassageSchema]
+
+
+# ---------------------------------------------------------------------------
+# Day 3: LLM Financial Assistant & Natural Language Query Schemas
+# ---------------------------------------------------------------------------
+
+
+class AssistantQueryRequest(BaseModel):
+    question: str = Field(
+        ...,
+        min_length=2,
+        max_length=1000,
+        description="Natural-language question about financial analytics, anomalies, documents, or general concepts.",
+    )
+    dataset_id: int = Field(
+        default=1,
+        ge=1,
+        description="Dataset ID in PostgreSQL to use for financial analytics or anomaly queries (default: 1).",
+    )
+    document_id: str | None = Field(
+        default=None,
+        description="Optional document UUID to restrict document RAG retrieval to a specific file.",
+    )
+    top_k: int = Field(
+        default=4,
+        ge=1,
+        le=15,
+        description="Maximum number of document passages to retrieve for RAG-grounded answers.",
+    )
+    min_score: float | None = Field(
+        default=None,
+        ge=-1.0,
+        le=1.0,
+        description="Optional minimum cosine similarity score threshold for retrieved chunks.",
+    )
+
+
+class AssistantSourceSchema(BaseModel):
+    chunk_id: str
+    document_id: str
+    document_name: str
+    page_number: int | None = None
+    chunk_index: int
+    similarity_score: float
+    text: str
+
+
+class AssistantQueryResponse(BaseModel):
+    question: str
+    intent: str
+    intents: list[str]
+    is_multi_intent: bool
+    intent_confidence: float
+    intent_method: str
+    answer: str
+    sources: list[AssistantSourceSchema] = Field(default_factory=list)
+    analytical_data: dict[str, Any] | None = None
+    provider: str | None = None
+    model: str | None = None
+    token_usage: dict[str, int] | None = None
+    status: str
+    warnings: list[str] = Field(default_factory=list)
+    error: str | None = None

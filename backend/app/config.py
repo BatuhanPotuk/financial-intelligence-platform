@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     vector_db_collection: str = "financial_documents"
     qdrant_url: str | None = None
 
+    # Day 3: Centralized LLM & Hybrid Intent Routing settings
+    llm_provider: str = "gemini"
+    llm_model: str = "gemini-3.5-flash-lite"
+    llm_temperature: float = 0.1
+    llm_max_tokens: int = 1024
+    llm_timeout_seconds: float = 30.0
+    llm_enable_intent_fallback: bool = True
+    gemini_base_url: str | None = None
+    ollama_base_url: str = "http://localhost:11434"
+
     model_config = SettingsConfigDict(
         env_file=str(PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",

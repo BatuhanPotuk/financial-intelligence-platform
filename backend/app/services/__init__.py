@@ -7,6 +7,10 @@ from app.services.anomaly_service import (
     get_model_evaluation,
     list_anomaly_runs,
 )
+from app.services.assistant_service import (
+    FinancialAssistantService,
+    query_financial_assistant,
+)
 from app.services.dataset_service import (
     ResourceNotFoundError,
     get_dataset_summary,
@@ -29,6 +33,7 @@ from app.services.retrieval_service import (
 __all__ = [
     "DocumentTooLargeError",
     "DocumentValidationError",
+    "FinancialAssistantService",
     "ResourceNotFoundError",
     "SemanticRetrievalService",
     "execute_anomaly_detection",
@@ -41,6 +46,7 @@ __all__ = [
     "list_anomaly_runs",
     "list_datasets",
     "list_documents",
+    "query_financial_assistant",
     "search_documents",
     "upload_and_ingest_csv",
     "upload_document",
