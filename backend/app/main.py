@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, status
 from fastapi.responses import JSONResponse
 
-from app.api.routes import analytics, anomalies, assistant, datasets, documents
+from app.api.routes import analytics, anomalies, assistant, datasets, documents, insights
 from app.config import get_settings
 from app.database import check_db_connection, init_db
 from app.models.schemas import HealthResponse
@@ -25,11 +25,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.3.0",
+    version="0.4.0",
     description=(
         "Backend API for financial transaction ingestion, PostgreSQL persistence, "
         "financial analytics, Isolation Forest anomaly detection, Day 2 RAG "
-        "document retrieval, and Day 3 LLM-powered natural-language financial queries."
+        "document retrieval, Day 3 LLM-powered natural-language queries, and "
+        "Day 4 automated AI Financial Insights."
     ),
     lifespan=lifespan,
 )
@@ -41,6 +42,7 @@ app.include_router(analytics.router, prefix=API_V1_PREFIX)
 app.include_router(anomalies.router, prefix=API_V1_PREFIX)
 app.include_router(documents.router, prefix=API_V1_PREFIX)
 app.include_router(assistant.router, prefix=API_V1_PREFIX)
+app.include_router(insights.router, prefix=API_V1_PREFIX)
 
 
 @app.get(

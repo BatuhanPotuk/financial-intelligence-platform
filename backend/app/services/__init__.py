@@ -25,12 +25,14 @@ from app.services.document_service import (
     list_documents,
     upload_document,
 )
+from app.services.insights_service import AIInsightsService
 from app.services.retrieval_service import (
     SemanticRetrievalService,
     search_documents,
 )
 
 __all__ = [
+    "AIInsightsService",
     "DocumentTooLargeError",
     "DocumentValidationError",
     "FinancialAssistantService",

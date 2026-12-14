@@ -278,3 +278,34 @@ class AssistantQueryResponse(BaseModel):
     status: str
     warnings: list[str] = Field(default_factory=list)
     error: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Day 4: Automated Financial AI Insights Schemas
+# ---------------------------------------------------------------------------
+
+
+class InsightItemSchema(BaseModel):
+    title: str
+    category: str = Field(..., description="Financial Performance | Anomaly | Trend | Risk")
+    severity: str = Field(..., description="Low | Medium | High")
+    summary: str
+    evidence: dict[str, Any]
+    interpretation: str
+    limitations: list[str]
+    recommendation: str
+
+
+class InsightsResponse(BaseModel):
+    dataset_id: int
+    dataset_name: str
+    language: str
+    executive_summary: str
+    total_insights: int
+    insights: list[InsightItemSchema]
+    ml_experiments_summary: dict[str, Any] | None = None
+    ai_explanation_status: str
+    provider: str | None = None
+    model: str | None = None
+    token_usage: dict[str, int] | None = None
+    warnings: list[str] = Field(default_factory=list)

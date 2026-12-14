@@ -68,6 +68,7 @@ class BaseLLMProvider(ABC):
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        response_mime_type: str | None = None,
     ) -> LLMResponse:
         """Generate a grounded natural-language response from system and user prompts."""
 
@@ -114,19 +115,23 @@ class GeminiLLMProvider(BaseLLMProvider):
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        response_mime_type: str | None = None,
     ) -> LLMResponse:
         url = f"{self.base_url}/{self.model_name}:generateContent"
         headers = {
             "x-goog-api-key": self._api_key,
             "Content-Type": "application/json",
         }
+        generation_config: dict[str, Any] = {
+            "temperature": self.default_temperature if temperature is None else temperature,
+            "maxOutputTokens": self.default_max_tokens if max_tokens is None else max_tokens,
+        }
+        if response_mime_type:
+            generation_config["responseMimeType"] = response_mime_type
         payload: dict[str, Any] = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-            "generationConfig": {
-                "temperature": self.default_temperature if temperature is None else temperature,
-                "maxOutputTokens": self.default_max_tokens if max_tokens is None else max_tokens,
-            },
+            "generationConfig": generation_config,
         }
 
         data = _post_json_with_retry(
@@ -209,6 +214,7 @@ class OpenAILLMProvider(BaseLLMProvider):
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        response_mime_type: str | None = None,
     ) -> LLMResponse:
         headers = {
             "Authorization": f"Bearer {self._api_key}",
@@ -223,6 +229,8 @@ class OpenAILLMProvider(BaseLLMProvider):
                 {"role": "user", "content": user_prompt},
             ],
         }
+        if response_mime_type == "application/json":
+            payload["response_format"] = {"type": "json_object"}
 
         data = _post_json_with_retry(
             url=self.API_URL,
@@ -292,6 +300,7 @@ class OllamaLLMProvider(BaseLLMProvider):
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        response_mime_type: str | None = None,
     ) -> LLMResponse:
         url = f"{self.base_url}/api/chat"
         payload: dict[str, Any] = {
@@ -306,6 +315,8 @@ class OllamaLLMProvider(BaseLLMProvider):
                 "num_predict": self.default_max_tokens if max_tokens is None else max_tokens,
             },
         }
+        if response_mime_type == "application/json":
+            payload["format"] = "json"
 
         data = _post_json_with_retry(
             url=url,
