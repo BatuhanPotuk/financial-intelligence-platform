@@ -8,7 +8,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, status
 from fastapi.responses import JSONResponse
 
-from app.api.routes import analytics, anomalies, assistant, datasets, documents, insights
+from app.api.routes import (
+    analytics,
+    anomalies,
+    assistant,
+    datasets,
+    decision_support,
+    documents,
+    insights,
+)
 from app.config import get_settings
 from app.database import check_db_connection, init_db
 from app.models.schemas import HealthResponse
@@ -23,14 +31,21 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
+class UTF8JSONResponse(JSONResponse):
+    """Explicitly declare UTF-8 charset so Windows PowerShell 5.1 decodes Turkish JSON cleanly."""
+
+    media_type = "application/json; charset=utf-8"
+
+
 app = FastAPI(
     title=settings.app_name,
-    version="0.4.0",
+    version="0.5.0",
+    default_response_class=UTF8JSONResponse,
     description=(
         "Backend API for financial transaction ingestion, PostgreSQL persistence, "
         "financial analytics, Isolation Forest anomaly detection, Day 2 RAG "
-        "document retrieval, Day 3 LLM-powered natural-language queries, and "
-        "Day 4 automated AI Financial Insights."
+        "document retrieval, Day 3 LLM-powered natural-language queries, "
+        "Day 4 automated AI Financial Insights, and Day 5 Financial Decision Support."
     ),
     lifespan=lifespan,
 )
@@ -43,6 +58,7 @@ app.include_router(anomalies.router, prefix=API_V1_PREFIX)
 app.include_router(documents.router, prefix=API_V1_PREFIX)
 app.include_router(assistant.router, prefix=API_V1_PREFIX)
 app.include_router(insights.router, prefix=API_V1_PREFIX)
+app.include_router(decision_support.router, prefix=API_V1_PREFIX)
 
 
 @app.get(

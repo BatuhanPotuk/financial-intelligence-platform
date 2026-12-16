@@ -309,3 +309,118 @@ class InsightsResponse(BaseModel):
     model: str | None = None
     token_usage: dict[str, int] | None = None
     warnings: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Day 5: Financial Decision Support Schemas
+# ---------------------------------------------------------------------------
+
+
+class DecisionDatasetInfoSchema(BaseModel):
+    id: int
+    name: str
+    source: str | None = None
+    record_count: int
+    analysis_status: str
+
+
+class OverallRiskSchema(BaseModel):
+    status: str = Field(..., description="assessed | insufficient_evidence")
+    risk_level: str | None = Field(default=None, description="low | medium | high | null")
+    risk_index: float | None = Field(default=None, description="0-100 equal-weight dataset-level index")
+    assessed_categories: int
+    total_categories: int
+    evidence_coverage_pct: float
+    summary: str
+
+
+class RiskAssessmentSchema(BaseModel):
+    category: str
+    dimension: str
+    title: str
+    status: str = Field(..., description="assessed | insufficient_evidence")
+    risk_level: str | None = Field(default=None, description="low | medium | high | null")
+    finding: str
+    supporting_metrics: dict[str, Any]
+    explanation: str
+    limitations: list[str]
+    rule_applied: str
+
+
+class ImportantFindingSchema(BaseModel):
+    category: str
+    dimension: str
+    risk_level: str | None = None
+    status: str
+    finding: str
+
+
+class DimensionRiskScoreSchema(BaseModel):
+    status: str
+    risk_index: float | None = None
+    risk_level: str | None = None
+    assessed_categories: int
+    total_categories: int
+    evidence_coverage_pct: float
+    category_levels: dict[str, str | None]
+
+
+class RiskScoreSchema(BaseModel):
+    status: str
+    risk_index: float | None = None
+    risk_level: str | None = None
+    assessed_categories: int
+    total_categories: int
+    evidence_coverage_pct: float
+    category_levels: dict[str, str | None]
+    score_type: str
+    method: str
+    level_points: dict[str, int]
+    dimensions: dict[str, DimensionRiskScoreSchema]
+    observed_metrics: dict[str, Any]
+    model_based_estimates: dict[str, Any]
+    notes: list[str]
+
+
+class DecisionExplanationItemSchema(BaseModel):
+    what_was_detected: str
+    why_it_matters: str
+    supporting_metrics: dict[str, Any]
+    recommended_action: str
+    limitations: list[str]
+    source: str
+
+
+class RecommendationItemSchema(BaseModel):
+    recommendation_id: str
+    title: str
+    description: str
+    related_risk_category: str
+    priority: str = Field(..., description="low | medium | high")
+    supporting_evidence: dict[str, Any]
+    expected_benefit: str
+    suggested_action: str
+    limitations: list[str]
+    explanation: DecisionExplanationItemSchema
+
+
+class DecisionExplanationsMetaSchema(BaseModel):
+    status: str
+    executive_brief: str
+    provider: str | None = None
+    model: str | None = None
+    token_usage: dict[str, int] | None = None
+
+
+class DecisionSupportResponse(BaseModel):
+    dataset: DecisionDatasetInfoSchema
+    language: str
+    overall_risk: OverallRiskSchema
+    risk_categories: list[RiskAssessmentSchema]
+    important_findings: list[ImportantFindingSchema]
+    risk_scores: RiskScoreSchema
+    recommendations: list[RecommendationItemSchema]
+    limitations: list[str]
+    explanations: DecisionExplanationsMetaSchema
+    scoring_policy: dict[str, Any]
+    warnings: list[str] = Field(default_factory=list)

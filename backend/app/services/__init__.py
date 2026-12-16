@@ -17,6 +17,7 @@ from app.services.dataset_service import (
     list_datasets,
     upload_and_ingest_csv,
 )
+from app.services.decision_support_service import DecisionSupportService
 from app.services.document_service import (
     DocumentTooLargeError,
     DocumentValidationError,
@@ -33,6 +34,7 @@ from app.services.retrieval_service import (
 
 __all__ = [
     "AIInsightsService",
+    "DecisionSupportService",
     "DocumentTooLargeError",
     "DocumentValidationError",
     "FinancialAssistantService",
