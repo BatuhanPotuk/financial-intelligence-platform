@@ -1,0 +1,327 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   Layer 1: Primitive Tokens (raw values + space-separated RGB channels)
+   ========================================================================== */
+:root {
+  /* Palette — Surfaces & Borders */
+  --color-bg-950: #101116;
+  --color-bg-950-rgb: 16 17 22;
+
+  --color-bg-900: #191B24;
+  --color-bg-900-rgb: 25 27 36;
+
+  --color-bg-850: #20232D;
+  --color-bg-850-rgb: 32 35 45;
+
+  --color-border-800: #2A2D38;
+  --color-border-800-rgb: 42 45 56;
+
+  --color-border-700: #373B49;
+  --color-border-700-rgb: 55 59 73;
+
+  /* Palette — Brand Blues */
+  --color-blue-600: #2563EB;
+  --color-blue-600-rgb: 37 99 235;
+
+  --color-blue-500: #3B82F6;
+  --color-blue-500-rgb: 59 130 246;
+
+  --color-blue-400: #60A5FA;
+  --color-blue-400-rgb: 96 165 250;
+
+  /* Palette — Neutrals */
+  --color-white: #FFFFFF;
+  --color-white-rgb: 255 255 255;
+
+  --color-zinc-100: #F4F4F5;
+  --color-zinc-100-rgb: 244 244 245;
+
+  --color-zinc-400: #A1A1AA;
+  --color-zinc-400-rgb: 161 161 170;
+
+  /* Palette — Semantic Status */
+  --color-green-600: #16A34A;
+  --color-green-600-rgb: 22 163 74;
+
+  --color-green-400: #4ADE80;
+  --color-green-400-rgb: 74 222 128;
+
+  --color-amber-600: #D97706;
+  --color-amber-600-rgb: 217 119 6;
+
+  --color-amber-400: #FBBF24;
+  --color-amber-400-rgb: 251 191 36;
+
+  --color-red-600: #DC2626;
+  --color-red-600-rgb: 220 38 38;
+
+  --color-red-400: #F87171;
+  --color-red-400-rgb: 248 113 113;
+
+  /* Typography */
+  --font-sans-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+  /* Radii */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 9999px;
+
+  /* Motion — Custom Curves & Budgets (zero ease-in, zero >300ms UI) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --duration-press: 140ms;
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-drawer: 200ms;
+}
+
+/* ==========================================================================
+   Layer 2: Semantic Tokens (purpose-based aliases)
+   ========================================================================== */
+:root {
+  --bg-canvas: var(--color-bg-950);
+  --bg-canvas-rgb: var(--color-bg-950-rgb);
+
+  --bg-surface: var(--color-bg-900);
+  --bg-surface-rgb: var(--color-bg-900-rgb);
+
+  --bg-elevated: var(--color-bg-850);
+  --bg-elevated-rgb: var(--color-bg-850-rgb);
+
+  --border-subtle: var(--color-border-800);
+  --border-subtle-rgb: var(--color-border-800-rgb);
+
+  --border-strong: var(--color-border-700);
+  --border-strong-rgb: var(--color-border-700-rgb);
+
+  --accent-primary: var(--color-blue-600);
+  --accent-primary-rgb: var(--color-blue-600-rgb);
+
+  --accent-secondary: var(--color-blue-500);
+  --accent-secondary-rgb: var(--color-blue-500-rgb);
+
+  /* Accessible dark-surface accent foreground (>= 6.1:1 on #191B24 / #20232D) */
+  --accent-text: var(--color-blue-400);
+  --accent-text-rgb: var(--color-blue-400-rgb);
+
+  --accent-foreground: var(--color-white);
+  --accent-foreground-rgb: var(--color-white-rgb);
+
+  --text-primary: var(--color-zinc-100);
+  --text-primary-rgb: var(--color-zinc-100-rgb);
+
+  --text-secondary: var(--color-zinc-400);
+  --text-secondary-rgb: var(--color-zinc-400-rgb);
+
+  --status-success: var(--color-green-600);
+  --status-success-rgb: var(--color-green-600-rgb);
+  --status-success-fg: var(--color-green-400);
+  --status-success-fg-rgb: var(--color-green-400-rgb);
+
+  --status-warning: var(--color-amber-600);
+  --status-warning-rgb: var(--color-amber-600-rgb);
+  --status-warning-fg: var(--color-amber-400);
+  --status-warning-fg-rgb: var(--color-amber-400-rgb);
+
+  --status-danger: var(--color-red-600);
+  --status-danger-rgb: var(--color-red-600-rgb);
+  --status-danger-fg: var(--color-red-400);
+  --status-danger-fg-rgb: var(--color-red-400-rgb);
+
+  --focus-ring: var(--accent-secondary);
+  --focus-ring-rgb: var(--accent-secondary-rgb);
+  --focus-ring-offset: var(--bg-canvas);
+}
+
+/* ==========================================================================
+   Layer 3: Component Tokens (component-specific bindings)
+   ========================================================================== */
+:root {
+  --sidebar-width: 248px;
+  --navbar-height: 64px;
+
+  --sidebar-bg: var(--bg-surface);
+  --sidebar-bg-rgb: var(--bg-surface-rgb);
+  --sidebar-border: var(--border-subtle);
+  --sidebar-border-rgb: var(--border-subtle-rgb);
+
+  --navbar-bg: var(--bg-canvas);
+  --navbar-bg-rgb: var(--bg-canvas-rgb);
+  --navbar-border: var(--border-subtle);
+  --navbar-border-rgb: var(--border-subtle-rgb);
+
+  --card-bg: var(--bg-surface);
+  --card-bg-rgb: var(--bg-surface-rgb);
+  --card-border: var(--border-subtle);
+  --card-border-rgb: var(--border-subtle-rgb);
+  --card-radius: var(--radius-lg);
+
+  --button-radius: var(--radius-md);
+
+  --input-bg: var(--bg-elevated);
+  --input-bg-rgb: var(--bg-elevated-rgb);
+  --input-border: var(--border-subtle);
+  --input-border-rgb: var(--border-subtle-rgb);
+
+  --badge-radius: var(--radius-full);
+
+  --nav-pill-active-bg: var(--accent-primary);
+  --nav-pill-active-bg-rgb: var(--accent-primary-rgb);
+  --nav-pill-active-fg: var(--accent-foreground);
+  --nav-pill-active-fg-rgb: var(--accent-foreground-rgb);
+
+  --tooltip-bg: var(--bg-elevated);
+  --tooltip-bg-rgb: var(--bg-elevated-rgb);
+  --tooltip-border: var(--border-subtle);
+  --tooltip-border-rgb: var(--border-subtle-rgb);
+}
+
+/* ==========================================================================
+   Base Styles, Typography, Tabular Numerals, Focus Rings & Scrollbars
+   ========================================================================== */
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans-family);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans-family);
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  /* Prevent numeric jitter in financial tables, KPIs, scores & timestamps */
+  table,
+  th,
+  td,
+  data {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Accessible keyboard focus ring — never suppress without a visible replacement */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Subtle dark scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-subtle) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--border-subtle);
+    border-radius: var(--radius-full);
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--border-strong);
+  }
+}
+
+/* ==========================================================================
+   Utilities & Motion Governance
+   ========================================================================== */
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display-family);
+  }
+
+  /* Tactile press feedback for interactive controls */
+  .press-feedback {
+    transition:
+      transform var(--duration-press) var(--ease-out),
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      color var(--duration-fast) ease,
+      opacity var(--duration-fast) ease;
+  }
+
+  .press-feedback:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* Drawer slide curve — GPU transform only */
+  .drawer-transition {
+    transition: transform var(--duration-drawer) var(--ease-drawer);
+  }
+
+  /* Scrim / popover fade-scale starting from 0.95 (never 0) */
+  .surface-transition {
+    transition:
+      transform var(--duration-normal) var(--ease-out),
+      opacity var(--duration-normal) var(--ease-out);
+  }
+}
+
+/* Gate hover-only visual shifts behind fine-pointer hover capability */
+@media (hover: hover) and (pointer: fine) {
+  .hover-surface {
+    transition:
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      color var(--duration-fast) ease;
+  }
+
+  .hover-surface:hover {
+    background-color: var(--bg-elevated);
+    border-color: var(--border-strong);
+  }
+}
+
+/* Reduced motion: gentler opacity/color comprehension, zero spatial movement */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+
+  .press-feedback,
+  .press-feedback:active:not(:disabled),
+  .drawer-transition,
+  .surface-transition {
+    transform: none !important;
+    transition-property: opacity, background-color, border-color, color !important;
+    transition-duration: 150ms !important;
+    transition-timing-function: ease !important;
+  }
+
+  .animate-bounce,
+  .animate-ping,
+  .animate-pulse {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
