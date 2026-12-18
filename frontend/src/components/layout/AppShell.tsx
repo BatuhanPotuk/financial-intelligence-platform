@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
+import { useDataset } from '@/context/DatasetContext';
 import { useHealthStatus } from '@/hooks/useHealthStatus';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useStressMode } from '@/hooks/useStressMode';
@@ -18,6 +19,7 @@ export function AppShell({ children, datasetLabel }: AppShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const healthState = useHealthStatus({ autoCheck: false });
+  const datasetState = useDataset();
   const { isStressMode: rawStressMode, hasStressParam, setStressMode } = useStressMode();
   const isStressMode = import.meta.env.DEV && rawStressMode;
 
@@ -28,7 +30,14 @@ export function AppShell({ children, datasetLabel }: AppShellProps) {
   }, [isDesktop, isSidebarOpen]);
 
   const effectiveDatasetLabel =
-    datasetLabel ?? (isStressMode ? DEV_STRESS_FIXTURE.datasetName : undefined);
+    datasetLabel ??
+    (isStressMode
+      ? DEV_STRESS_FIXTURE.datasetName
+      : datasetState.selectedDataset
+        ? `#${datasetState.selectedDataset.id} · ${datasetState.selectedDataset.name}`
+        : datasetState.loading
+          ? 'Loading datasets…'
+          : undefined);
 
   return (
     <div className="flex min-h-dvh w-full bg-canvas text-text-primary">

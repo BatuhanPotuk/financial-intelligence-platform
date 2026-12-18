@@ -107,6 +107,92 @@ export function formatNumber(
   return stripNegativeZero(formatted);
 }
 
+export interface FormatAmountOptions {
+  compact?: boolean;
+  minimumFractionDigits?: number;
+  maximumFractionDigits?: number;
+}
+
+/**
+ * Formats unitless financial amounts (no fabricated currency symbol such as $ or EUR).
+ * Use when the underlying dataset does not declare a currency unit.
+ */
+export function formatAmount(
+  value: number | null | undefined,
+  options?: FormatAmountOptions,
+): string {
+  const normalized = normalizeFiniteNumber(value);
+  if (normalized === null) {
+    return '—';
+  }
+
+  if (options?.compact && Math.abs(normalized) >= 1_000_000) {
+    const formatted = new Intl.NumberFormat('en-US', {
+      notation: 'compact',
+      compactDisplay: 'short',
+      minimumFractionDigits: options.minimumFractionDigits ?? 0,
+      maximumFractionDigits: options.maximumFractionDigits ?? 2,
+    }).format(normalized);
+    return stripNegativeZero(formatted);
+  }
+
+  const { minimumFractionDigits, maximumFractionDigits } = resolveFractionBounds(
+    options,
+    2,
+    2,
+  );
+
+  const formatted = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits,
+    maximumFractionDigits,
+  }).format(normalized);
+
+  return stripNegativeZero(formatted);
+}
+
+/**
+ * Formats large integer counts compactly (e.g., 284807 -> 284.8K) while preserving exact integers below 1,000.
+ */
+export function formatCompactNumber(
+  value: number | null | undefined,
+  maximumFractionDigits = 1,
+): string {
+  const normalized = normalizeFiniteNumber(value);
+  if (normalized === null) {
+    return '—';
+  }
+
+  if (Math.abs(normalized) < 1_000) {
+    return formatNumber(normalized, { maximumFractionDigits: 0 });
+  }
+
+  const formatted = new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    compactDisplay: 'short',
+    maximumFractionDigits,
+  }).format(normalized);
+
+  return stripNegativeZero(formatted);
+}
+
+/**
+ * Formats model evaluation scores (Precision, Recall, F1, PR-AUC, ROC-AUC) with fixed precision.
+ */
+export function formatScore(
+  value: number | null | undefined,
+  fractionDigits = 4,
+): string {
+  const normalized = normalizeFiniteNumber(value);
+  if (normalized === null) {
+    return '—';
+  }
+
+  return formatNumber(normalized, {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  });
+}
+
 export interface FormatPercentOptions {
   /** Set true when input is a 0..1 ratio (e.g. 0.0017 -> 0.17%). Default false expects percentage points (0.17 -> 0.17%). */
   isRatio?: boolean;

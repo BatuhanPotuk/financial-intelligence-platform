@@ -283,6 +283,28 @@
       transform var(--duration-normal) var(--ease-out),
       opacity var(--duration-normal) var(--ease-out);
   }
+
+  /* Restrained dashboard entrance: GPU transform + opacity only, short stagger (<= 300ms total) */
+  .dash-reveal {
+    animation: dashRevealIn 180ms var(--ease-out) both;
+  }
+  .dash-reveal-1 { animation-delay: 0ms; }
+  .dash-reveal-2 { animation-delay: 24ms; }
+  .dash-reveal-3 { animation-delay: 48ms; }
+  .dash-reveal-4 { animation-delay: 72ms; }
+  .dash-reveal-5 { animation-delay: 96ms; }
+  .dash-reveal-6 { animation-delay: 120ms; }
+}
+
+@keyframes dashRevealIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Gate hover-only visual shifts behind fine-pointer hover capability */
@@ -320,8 +342,10 @@
 
   .animate-bounce,
   .animate-ping,
-  .animate-pulse {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+  .animate-pulse,
+  .dash-reveal {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

@@ -22,8 +22,10 @@ export interface StatCardStatusBadge {
 export interface StatCardProps {
   label: string;
   value?: string | number | null;
+  valueTitle?: string;
   rawValue?: number;
   caption?: string | null;
+  footer?: ReactNode;
   isPlaceholder?: boolean;
   placeholderLabel?: string;
   icon?: LucideIcon | ReactNode;
@@ -82,8 +84,10 @@ function renderIconNode(icon: LucideIcon | ReactNode): ReactNode {
 export function StatCard({
   label,
   value,
+  valueTitle,
   rawValue,
   caption,
+  footer,
   isPlaceholder = false,
   placeholderLabel = 'Placeholder — awaiting API',
   icon,
@@ -179,6 +183,7 @@ export function StatCard({
       <div className="min-w-0">
         <data
           value={dataValue}
+          title={valueTitle}
           className={cn(
             'block font-display text-xl sm:text-2xl font-bold tracking-tight leading-tight tabular-nums min-w-0 max-w-full [overflow-wrap:anywhere]',
             VALUE_TONE_CLASSES[tone],
@@ -188,8 +193,8 @@ export function StatCard({
         </data>
       </div>
 
-      {(delta || resolvedCaption) && (
-        <div className="min-w-0 space-y-1">
+      {(delta || resolvedCaption || footer) && (
+        <div className="min-w-0 space-y-1.5">
           {delta && (
             <div className={cn('flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs min-w-0', DELTA_TONE_CLASSES[deltaTone])}>
               <DeltaIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -206,6 +211,7 @@ export function StatCard({
               {resolvedCaption}
             </p>
           )}
+          {footer}
         </div>
       )}
     </Card>

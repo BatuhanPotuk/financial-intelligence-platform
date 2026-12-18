@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import {
   Bell,
   BellOff,
+  Check,
   ChevronDown,
   ChevronRight,
   Database,
@@ -11,9 +12,10 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { useDataset } from '@/context/DatasetContext';
 import type { UseHealthStatusResult } from '@/hooks/useHealthStatus';
 import { getNavItemByPath } from '@/lib/navigation';
-import { cn } from '@/lib/utils';
+import { cn, formatNumber } from '@/lib/utils';
 
 export interface NavbarProps {
   onOpenSidebar: () => void;
@@ -33,6 +35,14 @@ export function Navbar({
   healthState,
 }: NavbarProps) {
   const location = useLocation();
+  const {
+    datasets,
+    selectedDatasetId,
+    setSelectedDatasetId,
+    loading: datasetsLoading,
+    error: datasetsError,
+    refreshDatasets,
+  } = useDataset();
   const [activePopover, setActivePopover] = useState<PopoverKey | null>(null);
   const actionsRef = useRef<HTMLDivElement | null>(null);
   const datasetTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -151,16 +161,84 @@ export function Navbar({
               <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                 Dataset Selector
               </p>
-              <span className="rounded-badge border border-border bg-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary">
-                Placeholder
+              <span className="rounded-badge border border-border bg-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary tabular-nums">
+                {datasetsLoading
+                  ? 'Loading'
+                  : datasets.length > 0
+                    ? `${datasets.length} available`
+                    : 'Offline'}
               </span>
             </div>
-            <p className="mt-2 text-sm font-medium text-text-primary [overflow-wrap:anywhere]">
-              {resolvedDatasetLabel}
-            </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-text-secondary">
-              Dataset listing and CSV upload controls connect to the backend datasets API in the page integration phase.
-            </p>
+
+            {datasets.length > 0 ? (
+              <div className="mt-2.5 space-y-1.5" role="listbox" aria-label="Available datasets">
+                {datasets.map((item) => {
+                  const isSelected = item.id === selectedDatasetId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        setSelectedDatasetId(item.id);
+                        setActivePopover(null);
+                      }}
+                      className={cn(
+                        'flex w-full items-start justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors cursor-pointer',
+                        isSelected
+                          ? 'border-accent/40 bg-accent/10 text-text-primary'
+                          : 'border-border-subtle bg-elevated/40 text-text-secondary hover:border-border-strong hover:text-text-primary',
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-text-primary truncate" title={item.name}>
+                          #{item.id} · {item.name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-text-secondary tabular-nums">
+                          {formatNumber(item.record_count, { maximumFractionDigits: 0 })} rows ·{' '}
+                          {item.analysis_status}
+                        </p>
+                      </div>
+                      {isSelected && (
+                        <Check
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mt-2 space-y-1.5">
+                <p className="text-sm font-medium text-text-primary [overflow-wrap:anywhere]">
+                  {resolvedDatasetLabel}
+                </p>
+                <p className="text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
+                  {datasetsError
+                    ? datasetsError.message
+                    : 'No datasets registered yet. Upload a CSV dataset via /api/v1/datasets/upload.'}
+                </p>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                void refreshDatasets();
+              }}
+              className="mt-3 inline-flex min-h-[36px] w-full items-center justify-center gap-2 rounded-button border border-border bg-elevated px-3 py-1.5 text-xs font-medium text-text-primary hover:border-border-strong press-feedback cursor-pointer"
+            >
+              <RefreshCw
+                className={cn(
+                  'h-3.5 w-3.5 shrink-0',
+                  datasetsLoading && 'motion-safe:animate-spin motion-reduce:animate-none',
+                )}
+                aria-hidden={true}
+              />
+              <span>Refresh Datasets</span>
+            </button>
           </div>
         </div>
 
