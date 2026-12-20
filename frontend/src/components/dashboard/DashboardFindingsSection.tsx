@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -39,6 +38,8 @@ export interface DashboardFindingsSectionProps {
   decisionSupportError: ApiError | null;
   insightsError: ApiError | null;
   loading: boolean;
+  selectedAiLanguage: LanguageCode;
+  onSelectAiLanguage: (lang: LanguageCode) => void;
   aiEnrichPhase: AIEnrichmentPhase;
   aiEnrichLanguage: LanguageCode | null;
   aiEnrichError: string | null;
@@ -66,6 +67,8 @@ export function DashboardFindingsSection({
   decisionSupportError,
   insightsError,
   loading,
+  selectedAiLanguage,
+  onSelectAiLanguage,
   aiEnrichPhase,
   aiEnrichLanguage,
   aiEnrichError,
@@ -73,8 +76,6 @@ export function DashboardFindingsSection({
   onEnrichWithAI,
   onRetry,
 }: DashboardFindingsSectionProps) {
-  const [selectedAiLanguage, setSelectedAiLanguage] = useState<LanguageCode>('tr');
-
   const isEnriching = aiEnrichPhase === 'loading';
   const isLlmEnriched =
     decisionSupport?.explanations.status === 'llm_enriched' ||
@@ -151,7 +152,7 @@ export function DashboardFindingsSection({
               {topRecommendations.map((rec) => (
                 <article
                   key={rec.recommendation_id}
-                  className="rounded-lg border border-border bg-elevated/45 p-3.5 space-y-2 min-w-0"
+                  className="rounded-lg border border-border bg-elevated/45 p-3.5 space-y-2 min-w-0 hover-surface"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -205,11 +206,10 @@ export function DashboardFindingsSection({
               </CardDescription>
             </div>
 
-            {/* Language Selector + Locked On-Demand Gemini Enrichment Button */}
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <div
                 role="group"
-                aria-label="AI enrichment language"
+                aria-label="Insights panel AI language"
                 className="inline-flex rounded-button border border-border bg-elevated p-0.5 text-xs"
               >
                 {(['tr', 'en'] as const).map((lang) => (
@@ -217,7 +217,7 @@ export function DashboardFindingsSection({
                     key={lang}
                     type="button"
                     disabled={isEnriching}
-                    onClick={() => setSelectedAiLanguage(lang)}
+                    onClick={() => onSelectAiLanguage(lang)}
                     aria-pressed={selectedAiLanguage === lang}
                     className={cn(
                       'rounded-[5px] px-2 py-1 font-medium uppercase transition-colors cursor-pointer disabled:opacity-50',
@@ -232,7 +232,7 @@ export function DashboardFindingsSection({
               </div>
 
               <Button
-                variant="primary"
+                variant="secondary"
                 size="sm"
                 loading={isEnriching}
                 disabled={loading || isEnriching || datasetId === null}
@@ -246,22 +246,20 @@ export function DashboardFindingsSection({
         </CardHeader>
 
         <CardContent className="flex-1 space-y-3.5">
-          {/* Transparent deterministic language note (Requirement #8) */}
           {!isLlmEnriched && !loading && (
             <div className="flex items-start gap-2 rounded-lg border border-border-subtle bg-elevated/40 px-3 py-2 text-[11px] text-text-secondary">
               <Languages className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
               <p className="leading-relaxed [overflow-wrap:anywhere]">
                 <strong className="text-text-primary">Deterministic Zero-Token Mode:</strong>{' '}
-                Initial load uses <code className="font-mono text-text-primary">use_llm=false</code>. In deterministic mode,{' '}
+                Initial load and refresh use <code className="font-mono text-text-primary">use_llm=false</code>. In deterministic mode,{' '}
                 <code className="font-mono">/decision-support</code> returns English rules while{' '}
-                <code className="font-mono">/insights</code> returns Turkish summaries. Click{' '}
-                <strong>AI ile Zenginleştir (Gemini)</strong> to harmonize both panels in{' '}
+                <code className="font-mono">/insights</code> returns Turkish summaries. Use{' '}
+                <strong>AI ile Zenginleştir (Gemini)</strong> to enrich both panels consistently in{' '}
                 <strong>{selectedAiLanguage.toUpperCase()}</strong>.
               </p>
             </div>
           )}
 
-          {/* AI Enrichment Status / Fallback / Error Feedback */}
           {aiEnrichNotice && (
             <div
               role="status"
@@ -318,7 +316,6 @@ export function DashboardFindingsSection({
             />
           ) : (
             <>
-              {/* Executive Brief */}
               <div className="rounded-lg border border-accent/25 bg-accent/5 p-3.5 space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-accent-text">
@@ -340,7 +337,6 @@ export function DashboardFindingsSection({
                   )}
               </div>
 
-              {/* Top Verified Insights List */}
               <div className="space-y-2.5">
                 {topInsights.map((item) => (
                   <article
@@ -363,7 +359,6 @@ export function DashboardFindingsSection({
                 ))}
               </div>
 
-              {/* Explicit Offline ML Experiments vs Production Separation (Requirement #7) */}
               {mlSummary && mlSummary.final_test_comparison && mlSummary.final_test_comparison.length > 0 && (
                 <div className="rounded-lg border border-border bg-canvas/70 p-3.5 space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">

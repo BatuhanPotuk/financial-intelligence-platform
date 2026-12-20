@@ -1,6 +1,7 @@
 import {
   Activity,
   AlertTriangle,
+  BarChart2,
   Info,
   Layers,
   Scale,
@@ -54,12 +55,12 @@ export function DashboardKpiGrid({
 
   const skewExplanation =
     meanAmount === null || medianAmount === null
-      ? 'Awaiting amount distribution statistics.'
+      ? 'Awaiting transaction amount distribution metrics.'
       : isRightSkewed
-        ? `Average (${formatAmount(meanAmount)}) is higher than Median (${formatAmount(medianAmount)}), indicating a right-skewed distribution where most transactions are small while a limited high-value tail (max ${formatAmount(overview?.max_amount)}) pulls the mean upward.`
+        ? `Average (${formatAmount(meanAmount)}) sits well above Median (${formatAmount(medianAmount)}), confirming a right-skewed distribution: most transactions are small while a limited high-value tail (p95 ${formatAmount(percentiles?.p95)}, p99 ${formatAmount(percentiles?.p99)}, max ${formatAmount(overview?.max_amount)}) pulls the mean upward.`
         : isLeftSkewed
-          ? `Average (${formatAmount(meanAmount)}) is below Median (${formatAmount(medianAmount)}), indicating a left-skewed distribution.`
-          : `Average (${formatAmount(meanAmount)}) matches Median (${formatAmount(medianAmount)}), indicating a balanced amount distribution.`;
+          ? `Average (${formatAmount(meanAmount)}) is below Median (${formatAmount(medianAmount)}), indicating a left-skewed amount distribution.`
+          : `Average (${formatAmount(meanAmount)}) equals Median (${formatAmount(medianAmount)}), indicating a balanced amount distribution.`;
 
   const anomalyValue = run
     ? formatNumber(run.anomaly_count, { maximumFractionDigits: 0 })
@@ -80,7 +81,7 @@ export function DashboardKpiGrid({
         : { label: 'Awaiting API', variant: 'neutral' as const };
 
   const anomalyCaption = run
-    ? `Statistical outliers (${run.algorithm}, Run #${run.id}) — not confirmed fraud.`
+    ? `Statistical outliers (${run.algorithm}, Run #${run.id}) — Anomaly ≠ confirmed fraud.`
     : anomalyNotFound
       ? `No anomaly detection run found for dataset #${resolvedDatasetId ?? '—'} (404). Other dashboard panels remain active.`
       : anomalyError
@@ -89,8 +90,9 @@ export function DashboardKpiGrid({
 
   return (
     <section aria-label="Key financial metrics" className="space-y-4">
-      {/* Row 1: 4-Column Executive KPI Grid (reusing Day 6 Total Transactions StatCard) */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 6-Card Stripe-Style Executive KPI Grid (2 balanced rows of 3 on desktop, 3x2 on tablet, 6x1 on 375px mobile) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* 1. Total Transactions — Preserves & wires existing Day 6 StatCard */}
         <StatCard
           className="dash-reveal dash-reveal-1"
           loading={loading}
@@ -118,11 +120,12 @@ export function DashboardKpiGrid({
           }
           caption={
             overview
-              ? `Exact count: ${formatNumber(overview.total_transactions, { maximumFractionDigits: 0 })} · Normal: ${formatNumber(overview.normal_transactions, { maximumFractionDigits: 0 })} (${formatPercent(overview.normal_ratio_pct, { minimumFractionDigits: 4, maximumFractionDigits: 4 })})`
+              ? `Exact: ${formatNumber(overview.total_transactions, { maximumFractionDigits: 0 })} · Normal: ${formatNumber(overview.normal_transactions, { maximumFractionDigits: 0 })} (${formatPercent(overview.normal_ratio_pct, { minimumFractionDigits: 4, maximumFractionDigits: 4 })})`
               : 'Awaiting /financial-analysis response.'
           }
         />
 
+        {/* 2. Total Transaction Amount (unitless gross flow — NOT revenue/profit) */}
         <StatCard
           className="dash-reveal dash-reveal-2"
           loading={loading}
@@ -134,7 +137,7 @@ export function DashboardKpiGrid({
           }
           valueTitle={
             overview
-              ? `${formatAmount(overview.total_amount)} (unitless gross amount)`
+              ? `${formatAmount(overview.total_amount)} (unitless gross transaction amount)`
               : undefined
           }
           rawValue={overview?.total_amount}
@@ -146,13 +149,64 @@ export function DashboardKpiGrid({
           }}
           caption={
             overview
-              ? `Exact: ${formatAmount(overview.total_amount)} (no currency column in dataset — gross flow, not revenue or profit).`
+              ? `Exact: ${formatAmount(overview.total_amount)} (no currency column — gross transaction flow, not revenue or profit).`
               : 'Gross transaction flow (not revenue or profit).'
           }
         />
 
+        {/* 3. Average Transaction Amount (visually separated from Median) */}
         <StatCard
           className="dash-reveal dash-reveal-3"
+          loading={loading}
+          label="Average Transaction Amount"
+          value={overview ? formatAmount(overview.mean_amount) : '—'}
+          valueTitle={
+            overview
+              ? `Mean: ${formatAmount(overview.mean_amount)} | Std dev: ${formatAmount(overview.std_amount)}`
+              : undefined
+          }
+          rawValue={overview?.mean_amount}
+          icon={BarChart2}
+          tone="primary"
+          statusBadge={{
+            label: isRightSkewed ? 'Mean · Right-Skewed' : 'Mean',
+            variant: isRightSkewed ? 'warning' : 'primary',
+          }}
+          caption={
+            overview
+              ? `Std dev: ${formatAmount(overview.std_amount)} · Normal: ${formatAmount(classComparison?.normal?.mean_amount)} · Fraud: ${formatAmount(classComparison?.fraud?.mean_amount)}`
+              : 'Arithmetic mean across all transactions.'
+          }
+        />
+
+        {/* 4. Median Transaction Amount (visually separated from Average) */}
+        <StatCard
+          className="dash-reveal dash-reveal-4"
+          loading={loading}
+          label="Median Transaction Amount"
+          value={overview ? formatAmount(overview.median_amount) : '—'}
+          valueTitle={
+            overview
+              ? `Median (p50): ${formatAmount(overview.median_amount)} | IQR: ${formatAmount(percentiles?.p25)} - ${formatAmount(percentiles?.p75)}`
+              : undefined
+          }
+          rawValue={overview?.median_amount}
+          icon={Scale}
+          tone="success"
+          statusBadge={{
+            label: 'p50 · Typical Tx',
+            variant: overview ? 'success' : 'neutral',
+          }}
+          caption={
+            overview
+              ? `IQR (p25–p75): ${formatAmount(percentiles?.p25)} – ${formatAmount(percentiles?.p75)} · Normal: ${formatAmount(classComparison?.normal?.median_amount)} · Fraud: ${formatAmount(classComparison?.fraud?.median_amount)}`
+              : '50th percentile transaction amount.'
+          }
+        />
+
+        {/* 5. Confirmed Fraud Transactions & Fraud Rate */}
+        <StatCard
+          className="dash-reveal dash-reveal-5"
           loading={loading}
           label="Confirmed Fraud Transactions"
           value={
@@ -171,10 +225,10 @@ export function DashboardKpiGrid({
           statusBadge={
             overview
               ? {
-                  label: formatPercent(overview.fraud_ratio_pct, {
+                  label: `Rate: ${formatPercent(overview.fraud_ratio_pct, {
                     minimumFractionDigits: 4,
                     maximumFractionDigits: 4,
-                  }),
+                  })}`,
                   variant: 'danger',
                 }
               : { label: 'Awaiting API', variant: 'neutral' }
@@ -183,13 +237,14 @@ export function DashboardKpiGrid({
             overview
               ? overview.fraud_transactions === 0
                 ? 'Zero confirmed fraud records in this dataset.'
-                : `Confirmed ground-truth fraud labels (Class = 1). Fraud total amount: ${formatAmount(classComparison?.fraud?.total_amount)}.`
+                : `Confirmed ground-truth labels (Class = 1). Fraud gross flow: ${formatAmount(classComparison?.fraud?.total_amount)}.`
               : 'Ground-truth fraud count & rate.'
           }
         />
 
+        {/* 6. Detected Anomalies & Anomaly Rate (strictly separated from Fraud) */}
         <StatCard
-          className="dash-reveal dash-reveal-4"
+          className="dash-reveal dash-reveal-6"
           loading={loading}
           label="Detected Anomalies"
           value={anomalyValue}
@@ -206,126 +261,39 @@ export function DashboardKpiGrid({
         />
       </div>
 
-      {/* Dedicated Separated Average vs. Median Amount Strip with Skew Explanation */}
-      <Card className="dash-reveal dash-reveal-4 p-4 sm:p-5">
+      {/* Average vs. Median Distribution Context & Tail Percentiles Strip */}
+      <Card className="dash-reveal dash-reveal-6 p-3.5 sm:p-4">
         {loading ? (
-          <div role="status" aria-label="Loading amount averages and medians" className="space-y-3">
-            <span className="sr-only">Loading amount statistics</span>
-            <div className="flex items-center justify-between gap-2">
-              <Skeleton className="h-4 w-48" />
-              <Skeleton className="h-5 w-28" rounded="full" />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
-            </div>
+          <div role="status" aria-label="Loading amount skew context" className="space-y-2">
+            <span className="sr-only">Loading amount distribution note</span>
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3.5 w-1/2" />
           </div>
         ) : (
-          <div className="space-y-3.5 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-accent/30 bg-accent/15 text-accent-text"
-                  aria-hidden="true"
-                >
-                  <Scale className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <h2 className="font-display text-sm font-semibold text-text-primary [overflow-wrap:anywhere]">
-                  Average vs. Median Transaction Amount
-                </h2>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {isRightSkewed && (
-                  <Badge variant="warning">Right-Skewed Distribution</Badge>
-                )}
-                <Badge variant="neutral">
-                  Unitless · dataset_id={resolvedDatasetId ?? '—'}
-                </Badge>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Visually separated Average (Mean) */}
-              <div className="rounded-lg border border-accent/30 bg-elevated/60 p-3.5 min-w-0 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-accent-text">
-                    Average (Mean)
-                  </span>
-                  <span className="text-[11px] text-text-secondary">All tx</span>
-                </div>
-                <data
-                  value={overview?.mean_amount}
-                  className="block font-display text-xl font-bold text-text-primary tabular-nums [overflow-wrap:anywhere]"
-                >
-                  {formatAmount(overview?.mean_amount)}
-                </data>
-                <p className="text-[11px] text-text-secondary tabular-nums">
-                  Std dev: {formatAmount(overview?.std_amount)}
-                </p>
-              </div>
-
-              {/* Visually separated Median (p50) */}
-              <div className="rounded-lg border border-status-success/30 bg-elevated/60 p-3.5 min-w-0 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-status-success-fg">
-                    Median (p50)
-                  </span>
-                  <span className="text-[11px] text-text-secondary">Typical tx</span>
-                </div>
-                <data
-                  value={overview?.median_amount}
-                  className="block font-display text-xl font-bold text-text-primary tabular-nums [overflow-wrap:anywhere]"
-                >
-                  {formatAmount(overview?.median_amount)}
-                </data>
-                <p className="text-[11px] text-text-secondary tabular-nums">
-                  IQR: {formatAmount(percentiles?.p25)} – {formatAmount(percentiles?.p75)}
-                </p>
-              </div>
-
-              {/* Upper Tail Percentiles */}
-              <div className="rounded-lg border border-border bg-elevated/40 p-3.5 min-w-0 space-y-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  High-Value Tail (p95 / p99 / Max)
-                </span>
-                <p className="font-display text-base font-bold text-text-primary tabular-nums [overflow-wrap:anywhere]">
-                  {formatAmount(percentiles?.p95)} / {formatAmount(percentiles?.p99)}
-                </p>
-                <p className="text-[11px] text-text-secondary tabular-nums [overflow-wrap:anywhere]">
-                  Range: {formatAmount(overview?.min_amount)} – {formatAmount(overview?.max_amount)}
-                </p>
-              </div>
-
-              {/* Class Comparison: Normal vs Fraud Mean & Median */}
-              <div className="rounded-lg border border-border bg-elevated/40 p-3.5 min-w-0 space-y-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  Normal vs. Fraud (Mean / Med)
-                </span>
-                <p className="text-xs text-text-primary tabular-nums [overflow-wrap:anywhere]">
-                  <span className="text-text-secondary">Normal:</span>{' '}
-                  <span className="font-semibold">{formatAmount(classComparison?.normal?.mean_amount)}</span>
-                  {' / '}
-                  <span>{formatAmount(classComparison?.normal?.median_amount)}</span>
-                </p>
-                <p className="text-xs text-status-danger-fg tabular-nums [overflow-wrap:anywhere]">
-                  <span className="text-text-secondary">Fraud:</span>{' '}
-                  <span className="font-semibold">{formatAmount(classComparison?.fraud?.mean_amount)}</span>
-                  {' / '}
-                  <span>{formatAmount(classComparison?.fraud?.median_amount)}</span>
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between min-w-0">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
+                  <strong className="text-text-primary">Average vs. Median Distribution Note:</strong>{' '}
+                  {skewExplanation}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-canvas/60 px-3.5 py-2.5 text-xs text-text-secondary sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex items-start gap-2 min-w-0">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-                <p className="leading-relaxed [overflow-wrap:anywhere]">{skewExplanation}</p>
-              </div>
-              <span className="shrink-0 font-mono text-[11px] text-text-secondary/90">
-                GET /datasets/{resolvedDatasetId ?? '{id}'}/financial-analysis
-              </span>
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {percentiles && (
+                <>
+                  <Badge variant="neutral">p95: {formatAmount(percentiles.p95)}</Badge>
+                  <Badge variant="neutral">p99: {formatAmount(percentiles.p99)}</Badge>
+                </>
+              )}
+              {overview && (
+                <Badge variant="neutral">Max: {formatAmount(overview.max_amount)}</Badge>
+              )}
+              <Badge variant="primary">
+                dataset_id={resolvedDatasetId ?? '—'}
+              </Badge>
             </div>
           </div>
         )}

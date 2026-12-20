@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { buttonVariants } from '@/components/ui/Button';
@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Loading';
 import { cn, formatNumber, formatPercent } from '@/lib/utils';
 import type { ApiError, DecisionSupportResponse, RiskLevel } from '@/types';
+import { ChartCommentaryPanel } from './charts/ChartCommentaryPanel';
 
 export interface RiskIndicatorsCardProps {
   datasetId: number | null;
@@ -31,11 +32,12 @@ function riskLevelToBarColor(level: RiskLevel | null): string {
   return 'bg-border-strong';
 }
 
-function riskLevelToWidthPct(level: RiskLevel | null): number {
-  if (level === 'high') return 100;
-  if (level === 'medium') return 60;
-  if (level === 'low') return 25;
-  return 0;
+function riskLevelToScore(
+  level: RiskLevel | null,
+  levelPoints?: Record<RiskLevel, number>,
+): number {
+  if (!level) return 0;
+  return levelPoints?.[level] ?? (level === 'high' ? 95 : level === 'medium' ? 60 : 25);
 }
 
 export function RiskIndicatorsCard({
@@ -68,7 +70,7 @@ export function RiskIndicatorsCard({
       <Card className="p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-semibold text-text-primary">
-            Risk &amp; Control Spectrum
+            Financial Risk Overview
           </h2>
           <Badge variant="danger">Unavailable</Badge>
         </div>
@@ -89,14 +91,19 @@ export function RiskIndicatorsCard({
           compact
           icon={<ShieldAlert className="h-5 w-5" />}
           title="No risk assessment loaded"
-          description="Select an analyzed dataset to view risk categories and evidence coverage."
+          description="Select an analyzed dataset to view risk categories, evidence coverage, and priority actions."
         />
       </Card>
     );
   }
 
-  const { overall_risk: overall, risk_categories: categories, risk_scores: scores } =
-    decisionSupport;
+  const {
+    overall_risk: overall,
+    risk_categories: categories,
+    risk_scores: scores,
+    recommendations,
+  } = decisionSupport;
+
   const isInsufficient = overall.status === 'insufficient_evidence';
   const clampedIndex =
     overall.risk_index !== null
@@ -104,6 +111,26 @@ export function RiskIndicatorsCard({
       : null;
 
   const dimensions = Object.entries(scores.dimensions ?? {});
+  const highRecCount = recommendations.filter((r) => r.priority === 'high').length;
+  const medRecCount = recommendations.filter((r) => r.priority === 'medium').length;
+  const lowRecCount = recommendations.filter((r) => r.priority === 'low').length;
+  const topHighCategories = categories
+    .filter((c) => c.status === 'assessed' && c.risk_level === 'high')
+    .map((c) => c.title);
+  const firstRec = recommendations[0] ?? null;
+
+  const findingText = isInsufficient
+    ? `Evidence coverage (${formatPercent(overall.evidence_coverage_pct, { minimumFractionDigits: 0, maximumFractionDigits: 1 })}) is below threshold; overall risk index is withheld as insufficient_evidence.`
+    : `Dataset risk is rated ${(overall.risk_level ?? 'unknown').toUpperCase()} (${clampedIndex !== null ? formatNumber(clampedIndex, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : 'N/A'} / 100)${topHighCategories.length > 0 ? `, led by ${topHighCategories.join(' & ')}` : ''}.`;
+
+  const evidenceText = `Assessed: ${overall.assessed_categories}/${overall.total_categories} categories (${formatPercent(overall.evidence_coverage_pct, { minimumFractionDigits: 0, maximumFractionDigits: 1 })} coverage) · Recommendations: ${recommendations.length} total (${highRecCount} high, ${medRecCount} medium, ${lowRecCount} low).`;
+
+  const interpretationText =
+    'This equal-weight ordinal index summarizes dataset-level exposure and control coverage; it is strictly separated from individual transaction anomaly scores and does not guarantee loss prevention.';
+
+  const actionText = firstRec
+    ? `${firstRec.recommendation_id}: ${firstRec.title} — ${firstRec.suggested_action}`
+    : 'Review category-level limitations and expand evidence coverage before operational policy changes.';
 
   return (
     <Card className="dash-reveal dash-reveal-5 flex flex-col justify-between p-5 sm:p-6 min-w-0">
@@ -111,11 +138,11 @@ export function RiskIndicatorsCard({
         <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
           <div className="min-w-0 space-y-1">
             <h2 className="font-display text-base font-semibold text-text-primary [overflow-wrap:anywhere]">
-              Risk &amp; Control Spectrum
+              Financial Risk Overview
             </h2>
             <p className="text-xs text-text-secondary [overflow-wrap:anywhere]">
-              Dataset-level ordinal risk index ({overall.assessed_categories}/
-              {overall.total_categories} categories assessed ·{' '}
+              Equal-weight dataset risk index ({overall.assessed_categories}/
+              {overall.total_categories} categories ·{' '}
               {formatPercent(overall.evidence_coverage_pct, {
                 minimumFractionDigits: 0,
                 maximumFractionDigits: 1,
@@ -137,7 +164,7 @@ export function RiskIndicatorsCard({
           </Badge>
         </div>
 
-        {/* Overall Index Meter */}
+        {/* Overall Index Meter + Dimension Sub-Scores */}
         <div className="rounded-lg border border-border bg-elevated/45 p-4 space-y-3 min-w-0">
           <div className="flex flex-wrap items-baseline justify-between gap-2 min-w-0">
             <span className="text-xs font-medium text-text-secondary">
@@ -180,7 +207,6 @@ export function RiskIndicatorsCard({
             </div>
           </div>
 
-          {/* Sub-dimensions: Financial Exposure vs Detection Control */}
           {dimensions.length > 0 && (
             <div className="grid grid-cols-1 gap-2 border-t border-border-subtle pt-3 sm:grid-cols-2">
               {dimensions.map(([dimKey, dim]) => (
@@ -200,12 +226,25 @@ export function RiskIndicatorsCard({
               ))}
             </div>
           )}
+
+          {/* Recommendation Priority Distribution */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2.5 text-[11px]">
+            <span className="text-text-secondary">Action Priorities</span>
+            <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+              <Badge variant="danger">High: {highRecCount}</Badge>
+              <Badge variant="warning">Med: {medRecCount}</Badge>
+              <Badge variant="neutral">Low: {lowRecCount}</Badge>
+            </div>
+          </div>
         </div>
 
-        {/* Category Breakdown */}
-        <div className="space-y-2">
+        {/* Category Breakdown (Reference #2 Style: Left Label + Right Aligned Score/Badge + Clean Progress Bar) */}
+        <div className="space-y-2.5">
           {categories.map((cat) => {
             const catInsufficient = cat.status === 'insufficient_evidence';
+            const scoreVal = catInsufficient
+              ? 0
+              : riskLevelToScore(cat.risk_level, scores.level_points);
             return (
               <div
                 key={cat.category}
@@ -215,18 +254,22 @@ export function RiskIndicatorsCard({
                   <span className="font-medium text-text-primary [overflow-wrap:anywhere]">
                     {cat.title}
                   </span>
-                  <Badge
-                    variant={
-                      catInsufficient
-                        ? 'neutral'
-                        : riskLevelToBadgeVariant(cat.risk_level)
-                    }
-                    className="shrink-0"
-                  >
-                    {catInsufficient
-                      ? 'Insufficient'
-                      : (cat.risk_level ?? 'n/a').toUpperCase()}
-                  </Badge>
+                  <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                    <span className="text-[11px] font-semibold text-text-secondary">
+                      {catInsufficient ? 'N/A' : `${scoreVal}/100`}
+                    </span>
+                    <Badge
+                      variant={
+                        catInsufficient
+                          ? 'neutral'
+                          : riskLevelToBadgeVariant(cat.risk_level)
+                      }
+                    >
+                      {catInsufficient
+                        ? 'Insufficient'
+                        : (cat.risk_level ?? 'n/a').toUpperCase()}
+                    </Badge>
+                  </div>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas">
                   <div
@@ -236,9 +279,7 @@ export function RiskIndicatorsCard({
                         ? 'bg-border-strong'
                         : riskLevelToBarColor(cat.risk_level),
                     )}
-                    style={{
-                      width: `${catInsufficient ? 0 : riskLevelToWidthPct(cat.risk_level)}%`,
-                    }}
+                    style={{ width: `${scoreVal}%` }}
                   />
                 </div>
                 <p className="text-[11px] leading-snug text-text-secondary [overflow-wrap:anywhere]">
@@ -250,29 +291,24 @@ export function RiskIndicatorsCard({
         </div>
       </div>
 
-      {/* Provenance & Domain Note */}
-      <div className="mt-4 space-y-2.5 border-t border-border pt-3">
-        <div className="flex items-start gap-2 text-[11px] text-text-secondary">
-          {isInsufficient ? (
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-warning-fg" aria-hidden="true" />
-          ) : (
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-          )}
-          <p className="leading-relaxed [overflow-wrap:anywhere]">
-            Dataset risk index is strictly separated from transaction-level anomaly scores. No ML model guarantees fraud prevention.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-text-secondary/90">
-          <span className="inline-flex items-center gap-1">
-            <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>GET /decision-support · dataset_id={datasetId ?? '—'}</span>
-          </span>
+      <div className="space-y-2">
+        <ChartCommentaryPanel
+          finding={findingText}
+          evidence={evidenceText}
+          interpretation={interpretationText}
+          recommendedAction={actionText}
+          source="GET /api/v1/decision-support"
+          datasetId={datasetId}
+        />
+        <div className="flex justify-end">
           <Link
             to="/decision-support"
-            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'h-7 px-2 text-xs text-accent-text')}
+            className={cn(
+              buttonVariants({ variant: 'ghost', size: 'sm' }),
+              'h-7 px-2 text-xs text-accent-text',
+            )}
           >
-            Full Matrix
+            Open Full Decision Matrix →
           </Link>
         </div>
       </div>

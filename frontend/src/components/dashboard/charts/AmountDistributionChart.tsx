@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
-import { BarChart3, Info } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { BarChart3 } from 'lucide-react';
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -22,6 +23,7 @@ import {
   formatPercent,
 } from '@/lib/utils';
 import type { AmountDistributionBucket } from '@/types';
+import { ChartCommentaryPanel } from './ChartCommentaryPanel';
 import { ChartTooltip } from './ChartTooltip';
 
 export interface AmountDistributionChartProps {
@@ -31,7 +33,7 @@ export interface AmountDistributionChartProps {
   loading: boolean;
 }
 
-type MetricView = 'transaction_count' | 'fraud_ratio_pct';
+type MetricView = 'fraud_ratio_pct' | 'transaction_count';
 
 interface TooltipPayloadEntry {
   payload?: AmountDistributionBucket;
@@ -51,8 +53,8 @@ function CustomBucketTooltip({
 
   return (
     <ChartTooltip
-      title={`Amount Bucket: ${bucket.bucket}`}
-      subtitle="Unitless transaction amount bracket"
+      title={`Amount Bracket: ${bucket.bucket}`}
+      subtitle="Unitless transaction amount bucket"
       rows={[
         {
           label: 'Transactions',
@@ -94,14 +96,16 @@ export function AmountDistributionChart({
   baselineFraudRatePct,
   loading,
 }: AmountDistributionChartProps) {
+  const countGradientId = useId();
   const [metricView, setMetricView] = useState<MetricView>('fraud_ratio_pct');
 
   const summaryBuckets = useMemo(() => {
     if (buckets.length === 0) {
-      return { highestRate: null, largestVolume: null };
+      return { highestRate: null, largestVolume: null, largestFraudCount: null };
     }
     let highestRate = buckets[0];
     let largestVolume = buckets[0];
+    let largestFraudCount = buckets[0];
     for (const b of buckets) {
       if (b.fraud_ratio_pct > highestRate.fraud_ratio_pct) {
         highestRate = b;
@@ -109,8 +113,11 @@ export function AmountDistributionChart({
       if (b.transaction_count > largestVolume.transaction_count) {
         largestVolume = b;
       }
+      if (b.fraud_count > largestFraudCount.fraud_count) {
+        largestFraudCount = b;
+      }
     }
-    return { highestRate, largestVolume };
+    return { highestRate, largestVolume, largestFraudCount };
   }, [buckets]);
 
   if (loading) {
@@ -120,177 +127,194 @@ export function AmountDistributionChart({
           <Skeleton className="h-5 w-48" />
           <Skeleton className="h-8 w-44" />
         </div>
-        <Skeleton className="h-[250px] w-full" />
-        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-[260px] w-full" />
+        <Skeleton className="h-24 w-full" />
       </Card>
     );
   }
 
+  const hasBuckets = Boolean(summaryBuckets.highestRate && summaryBuckets.largestVolume);
+  const highest = summaryBuckets.highestRate;
+  const largestVol = summaryBuckets.largestVolume;
+  const largestFraud = summaryBuckets.largestFraudCount;
+
+  const findingText =
+    hasBuckets && highest && largestVol
+      ? highest.fraud_count > 0
+        ? `Fraud rate concentrates disproportionately in bracket '${highest.bucket}', while overall transaction volume centers in '${largestVol.bucket}'.`
+        : `Zero confirmed fraud across all ${buckets.length} amount brackets; largest volume sits in '${largestVol.bucket}'.`
+      : 'Awaiting amount bracket data.';
+
+  const evidenceText =
+    hasBuckets && highest && largestVol && largestFraud
+      ? `Peak rate: '${highest.bucket}' at ${formatPercent(highest.fraud_ratio_pct, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} (${formatNumber(highest.fraud_count, { maximumFractionDigits: 0 })}/${formatNumber(highest.transaction_count, { maximumFractionDigits: 0 })} tx${baselineFraudRatePct !== null ? ` vs ${formatPercent(baselineFraudRatePct, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} baseline` : ''}) · Most fraud cases: '${largestFraud.bucket}' (${formatNumber(largestFraud.fraud_count, { maximumFractionDigits: 0 })}) · Largest volume: '${largestVol.bucket}' (${formatNumber(largestVol.transaction_count, { maximumFractionDigits: 0 })} tx, ${formatPercent(largestVol.transaction_share_pct, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`
+      : 'No bucket statistics returned.';
+
+  const interpretationText =
+    hasBuckets && highest && highest.fraud_count > 0
+      ? `Fraud density does not scale uniformly with transaction size: micro/zero-value brackets exhibit elevated fraud frequency while higher brackets carry larger per-event exposure. Without entity or merchant fields, underlying intent cannot be proven solely from amount.`
+      : 'No confirmed fraud concentration exists across amount tiers in this dataset.';
+
+  const actionText =
+    hasBuckets && highest && highest.fraud_count > 0
+      ? `Apply segment-specific monitoring thresholds rather than a single global amount cutoff, prioritizing review rules for '${highest.bucket}' and elevated mid-high brackets.`
+      : 'Maintain baseline amount monitoring and re-evaluate when labeled fraud cases are recorded.';
+
   return (
     <Card className="dash-reveal dash-reveal-6 flex flex-col justify-between p-5 sm:p-6 min-w-0">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between min-w-0">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-base font-semibold text-text-primary [overflow-wrap:anywhere]">
-              Amount Bucket Distribution
-            </h2>
-            <Badge variant="neutral">{buckets.length} Brackets · Unitless</Badge>
+      <div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between min-w-0">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-base font-semibold text-text-primary [overflow-wrap:anywhere]">
+                Amount Distribution
+              </h2>
+              <Badge variant="neutral">{buckets.length} Brackets · Unitless</Badge>
+            </div>
+            <p className="text-xs text-text-secondary [overflow-wrap:anywhere]">
+              Transaction count and confirmed fraud rate across unitless amount brackets.
+            </p>
           </div>
-          <p className="text-xs text-text-secondary [overflow-wrap:anywhere]">
-            Compare transaction volume concentration against confirmed fraud rate across unitless amount brackets.
-          </p>
-        </div>
 
-        <div
-          role="group"
-          aria-label="Amount chart metric view"
-          className="inline-flex w-full sm:w-auto shrink-0 rounded-button border border-border bg-elevated p-0.5 text-xs"
-        >
-          <button
-            type="button"
-            onClick={() => setMetricView('fraud_ratio_pct')}
-            aria-pressed={metricView === 'fraud_ratio_pct'}
-            className={cn(
-              'flex-1 sm:flex-none rounded-[6px] px-2.5 py-1.5 font-medium transition-colors cursor-pointer',
-              metricView === 'fraud_ratio_pct'
-                ? 'bg-accent text-accent-foreground'
-                : 'text-text-secondary hover:text-text-primary',
-            )}
+          {/* Active Blue-Underlined Metric Tabs (Reference #4 Style) */}
+          <div
+            role="group"
+            aria-label="Amount chart metric view"
+            className="flex w-full sm:w-auto shrink-0 items-center border-b border-border text-xs"
           >
-            Fraud Rate (%)
-          </button>
-          <button
-            type="button"
-            onClick={() => setMetricView('transaction_count')}
-            aria-pressed={metricView === 'transaction_count'}
-            className={cn(
-              'flex-1 sm:flex-none rounded-[6px] px-2.5 py-1.5 font-medium transition-colors cursor-pointer',
-              metricView === 'transaction_count'
-                ? 'bg-accent text-accent-foreground'
-                : 'text-text-secondary hover:text-text-primary',
-            )}
-          >
-            Tx Count
-          </button>
-        </div>
-      </div>
-
-      {buckets.length === 0 ? (
-        <div className="mt-4">
-          <EmptyState
-            compact
-            icon={<BarChart3 className="h-5 w-5" />}
-            title="No amount brackets returned"
-            description="The backend returned an empty amount_distribution array."
-          />
-        </div>
-      ) : (
-        <div
-          className="mt-4 h-[250px] sm:h-[270px] w-full min-w-0"
-          role="img"
-          aria-label={`Amount bucket ${metricView === 'fraud_ratio_pct' ? 'fraud rate percentage' : 'transaction count'} bar chart`}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={buckets}
-              margin={{ top: 10, right: 8, left: -8, bottom: 26 }}
+            <button
+              type="button"
+              onClick={() => setMetricView('fraud_ratio_pct')}
+              aria-pressed={metricView === 'fraud_ratio_pct'}
+              className={cn(
+                'flex-1 sm:flex-none -mb-px border-b-2 px-3 py-2 font-medium transition-colors cursor-pointer',
+                metricView === 'fraud_ratio_pct'
+                  ? 'border-accent text-text-primary'
+                  : 'border-transparent text-text-secondary hover:text-text-primary',
+              )}
             >
-              <CartesianGrid
-                stroke="var(--border-subtle)"
-                strokeDasharray="3 3"
-                vertical={false}
-              />
-              <XAxis
-                dataKey="bucket"
-                stroke="var(--text-secondary)"
-                tick={{ fill: 'var(--text-secondary)', fontSize: 10 }}
-                tickLine={false}
-                axisLine={{ stroke: 'var(--border-subtle)' }}
-                interval={0}
-                angle={-24}
-                textAnchor="end"
-                height={48}
-              />
-              <YAxis
-                stroke="var(--text-secondary)"
-                tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
-                tickFormatter={(v: number) =>
-                  metricView === 'fraud_ratio_pct'
-                    ? `${Number(v).toFixed(1)}%`
-                    : formatCompactNumber(v, 0)
-                }
-                tickLine={false}
-                axisLine={false}
-                width={46}
-              />
-              <Tooltip
-                cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
-                content={<CustomBucketTooltip />}
-              />
-              <Bar
-                dataKey={metricView}
-                radius={[4, 4, 0, 0]}
-                isAnimationActive={false}
-              >
-                {buckets.map((entry) => {
-                  const isHighestRate =
-                    summaryBuckets.highestRate &&
-                    entry.bucket === summaryBuckets.highestRate.bucket &&
-                    entry.fraud_count > 0;
-                  const fill =
-                    metricView === 'fraud_ratio_pct'
-                      ? isHighestRate
-                        ? 'var(--status-danger)'
-                        : 'var(--status-warning)'
-                      : 'var(--accent-primary)';
-                  return <Cell key={entry.bucket} fill={fill} />;
-                })}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+              Fraud Rate (%)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMetricView('transaction_count')}
+              aria-pressed={metricView === 'transaction_count'}
+              className={cn(
+                'flex-1 sm:flex-none -mb-px border-b-2 px-3 py-2 font-medium transition-colors cursor-pointer',
+                metricView === 'transaction_count'
+                  ? 'border-accent text-text-primary'
+                  : 'border-transparent text-text-secondary hover:text-text-primary',
+              )}
+            >
+              Count
+            </button>
+          </div>
         </div>
-      )}
 
-      {/* Factual API-only caption */}
-      <div className="mt-4 flex flex-col gap-2 rounded-lg border border-border-subtle bg-canvas/60 px-3.5 py-2.5 text-xs text-text-secondary">
-        <div className="flex items-start gap-2 min-w-0">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-          <p className="leading-relaxed [overflow-wrap:anywhere]">
-            {summaryBuckets.highestRate && summaryBuckets.largestVolume ? (
-              <>
-                <span className="font-medium text-text-primary">API Observation:</span>{' '}
-                Highest confirmed fraud rate is in bracket{' '}
-                <span className="font-semibold text-status-danger-fg tabular-nums">
-                  {summaryBuckets.highestRate.bucket}
-                </span>{' '}
-                (
-                {formatPercent(summaryBuckets.highestRate.fraud_ratio_pct, {
-                  minimumFractionDigits: 4,
-                  maximumFractionDigits: 4,
-                })}
-                , {formatNumber(summaryBuckets.highestRate.fraud_count, { maximumFractionDigits: 0 })} /{' '}
-                {formatNumber(summaryBuckets.highestRate.transaction_count, { maximumFractionDigits: 0 })} tx
-                {baselineFraudRatePct !== null
-                  ? ` vs. dataset baseline ${formatPercent(baselineFraudRatePct, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
-                  : ''}
-                ). Largest transaction volume is in{' '}
-                <span className="font-semibold text-text-primary tabular-nums">
-                  {summaryBuckets.largestVolume.bucket}
-                </span>{' '}
-                (
-                {formatNumber(summaryBuckets.largestVolume.transaction_count, { maximumFractionDigits: 0 })} tx,{' '}
-                {formatPercent(summaryBuckets.largestVolume.transaction_share_pct, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} share).
-              </>
-            ) : (
-              'Awaiting amount bracket data from backend.'
-            )}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle/70 pt-1.5 text-[11px] font-mono text-text-secondary/90">
-          <span>Source: analysis.amount_distribution</span>
-          <span>dataset_id={datasetId ?? '—'}</span>
-        </div>
+        {buckets.length === 0 ? (
+          <div className="mt-4">
+            <EmptyState
+              compact
+              icon={<BarChart3 className="h-5 w-5" />}
+              title="No amount brackets returned"
+              description="The backend returned an empty amount_distribution array."
+            />
+          </div>
+        ) : (
+          <div
+            className="mt-4 h-[255px] sm:h-[280px] w-full min-w-0"
+            role="img"
+            aria-label={`Amount bucket ${metricView === 'fraud_ratio_pct' ? 'fraud rate percentage' : 'transaction count'} bar chart`}
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={buckets}
+                margin={{ top: 20, right: 8, left: -8, bottom: 26 }}
+              >
+                <defs>
+                  <linearGradient id={countGradientId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--accent-text)" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity={0.55} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  stroke="var(--border-subtle)"
+                  strokeDasharray="3 3"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="bucket"
+                  stroke="var(--text-secondary)"
+                  tick={{ fill: 'var(--text-secondary)', fontSize: 10 }}
+                  tickLine={false}
+                  axisLine={{ stroke: 'var(--border-subtle)' }}
+                  interval={0}
+                  angle={-24}
+                  textAnchor="end"
+                  height={48}
+                />
+                <YAxis
+                  stroke="var(--text-secondary)"
+                  tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+                  tickFormatter={(v: number) =>
+                    metricView === 'fraud_ratio_pct'
+                      ? `${Number(v).toFixed(1)}%`
+                      : formatCompactNumber(v, 0)
+                  }
+                  tickLine={false}
+                  axisLine={false}
+                  width={46}
+                />
+                <Tooltip
+                  cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
+                  content={<CustomBucketTooltip />}
+                />
+                <Bar
+                  dataKey={metricView}
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
+                >
+                  {buckets.map((entry) => {
+                    const isHighestRate =
+                      summaryBuckets.highestRate &&
+                      entry.bucket === summaryBuckets.highestRate.bucket &&
+                      entry.fraud_count > 0;
+                    const fill =
+                      metricView === 'fraud_ratio_pct'
+                        ? isHighestRate
+                          ? 'var(--status-danger)'
+                          : 'var(--status-warning)'
+                        : `url(#${countGradientId})`;
+                    return <Cell key={entry.bucket} fill={fill} />;
+                  })}
+                  <LabelList
+                    dataKey={metricView}
+                    position="top"
+                    fill="var(--text-secondary)"
+                    fontSize={10}
+                    formatter={(val: unknown) => {
+                      const num = Number(val);
+                      if (!Number.isFinite(num)) return '';
+                      return metricView === 'fraud_ratio_pct'
+                        ? `${num.toFixed(2)}%`
+                        : formatCompactNumber(num, 0);
+                    }}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </div>
+
+      <ChartCommentaryPanel
+        finding={findingText}
+        evidence={evidenceText}
+        interpretation={interpretationText}
+        recommendedAction={actionText}
+        source="analysis.amount_distribution"
+        datasetId={datasetId}
+      />
     </Card>
   );
 }

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
-import { Clock, Info } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import {
-  Area,
+  Bar,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -22,6 +22,7 @@ import {
   formatPercent,
 } from '@/lib/utils';
 import type { HourlyBreakdownItem, TimeDistribution } from '@/types';
+import { ChartCommentaryPanel } from './ChartCommentaryPanel';
 import { ChartTooltip } from './ChartTooltip';
 
 export interface TimeDistributionChartProps {
@@ -50,8 +51,8 @@ function CustomTimeTooltip({
 
   return (
     <ChartTooltip
-      title={`Window ${item.hour_window}`}
-      subtitle={`Relative period · Day ${item.day_period} (no calendar date)`}
+      title={`Relative Window ${item.hour_window}`}
+      subtitle={`Day ${item.day_period} · Elapsed hours only (no calendar date)`}
       rows={[
         {
           label: 'Transactions',
@@ -85,7 +86,7 @@ export function TimeDistributionChart({
   timeDistribution,
   loading,
 }: TimeDistributionChartProps) {
-  const gradientId = useId();
+  const barGradientId = useId();
   const [overlayMode, setOverlayMode] = useState<OverlayMode>('fraud_count');
   const hourly = timeDistribution?.hourly_breakdown ?? [];
   const spanHours = timeDistribution?.span_hours ?? 48;
@@ -97,219 +98,216 @@ export function TimeDistributionChart({
           <Skeleton className="h-5 w-52" />
           <Skeleton className="h-8 w-44" />
         </div>
-        <Skeleton className="h-[260px] w-full" />
-        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-[265px] w-full" />
+        <Skeleton className="h-24 w-full" />
       </Card>
     );
   }
 
+  const findingText = timeDistribution
+    ? `Transaction volume peaks at ${timeDistribution.busiest_hour.hour_window}, while confirmed fraud rate spikes at ${timeDistribution.highest_fraud_rate_hour.hour_window} within the ${formatNumber(spanHours, { maximumFractionDigits: 0 })}-hour relative window.`
+    : 'Awaiting hourly breakdown data.';
+
+  const evidenceText = timeDistribution
+    ? `Busiest hour: ${timeDistribution.busiest_hour.hour_window} (${formatNumber(timeDistribution.busiest_hour.transaction_count, { maximumFractionDigits: 0 })} tx) · Peak fraud count: ${timeDistribution.highest_fraud_count_hour.hour_window} (${formatNumber(timeDistribution.highest_fraud_count_hour.fraud_count, { maximumFractionDigits: 0 })}) · Peak fraud rate: ${timeDistribution.highest_fraud_rate_hour.hour_window} (${formatPercent(timeDistribution.highest_fraud_rate_hour.fraud_ratio_pct, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}, ${formatNumber(timeDistribution.highest_fraud_rate_hour.fraud_count, { maximumFractionDigits: 0 })} fraud).`
+    : 'No hourly statistics returned.';
+
+  const interpretationText = timeDistribution
+    ? `Peak fraud density (${timeDistribution.highest_fraud_rate_hour.hour_window}) does not coincide with peak overall volume (${timeDistribution.busiest_hour.hour_window}). Because timestamps cover only ${formatNumber(spanHours, { maximumFractionDigits: 1 })} relative hours without calendar dates or time zones, this is strictly an intra-window observation — not a proven daily or seasonal trend.`
+    : 'Temporal pattern cannot be interpreted without hourly series.';
+
+  const actionText =
+    'Validate whether off-peak fraud rate spikes repeat across multi-week calendar data before introducing static hour-of-day blocking rules.';
+
   return (
     <Card className="dash-reveal dash-reveal-5 flex flex-col justify-between p-5 sm:p-6 min-w-0">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between min-w-0">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-base font-semibold text-text-primary [overflow-wrap:anywhere]">
-              Hourly Transaction &amp; Fraud Cadence
-            </h2>
-            <Badge variant="primary" icon={<Clock className="h-3 w-3" />}>
-              {formatNumber(spanHours, { maximumFractionDigits: 1 })}h Relative Window
-            </Badge>
+      <div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between min-w-0">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-base font-semibold text-text-primary [overflow-wrap:anywhere]">
+                Transaction Time Distribution
+              </h2>
+              <Badge variant="primary" icon={<Clock className="h-3 w-3" />}>
+                {formatNumber(spanHours, { maximumFractionDigits: 0 })}h Relative Window
+              </Badge>
+            </div>
+            <p className="text-xs text-text-secondary [overflow-wrap:anywhere]">
+              Hourly density bars with confirmed fraud overlay across elapsed relative hours (no calendar dates).
+            </p>
           </div>
-          <p className="text-xs text-text-secondary [overflow-wrap:anywhere]">
-            Hourly volume across the {formatNumber(spanHours, { maximumFractionDigits: 0 })}-hour relative window (elapsed seconds since first transaction — no calendar dates).
-          </p>
-        </div>
 
-        <div
-          role="group"
-          aria-label="Secondary fraud series metric"
-          className="inline-flex w-full sm:w-auto shrink-0 rounded-button border border-border bg-elevated p-0.5 text-xs"
-        >
-          <button
-            type="button"
-            onClick={() => setOverlayMode('fraud_count')}
-            aria-pressed={overlayMode === 'fraud_count'}
-            className={cn(
-              'flex-1 sm:flex-none rounded-[6px] px-2.5 py-1.5 font-medium transition-colors cursor-pointer',
-              overlayMode === 'fraud_count'
-                ? 'bg-accent text-accent-foreground'
-                : 'text-text-secondary hover:text-text-primary',
-            )}
+          {/* Active Blue-Underlined Metric Tabs (Reference #4 Style) */}
+          <div
+            role="group"
+            aria-label="Secondary fraud series metric"
+            className="flex w-full sm:w-auto shrink-0 items-center border-b border-border text-xs"
           >
-            Fraud Count
-          </button>
-          <button
-            type="button"
-            onClick={() => setOverlayMode('fraud_ratio_pct')}
-            aria-pressed={overlayMode === 'fraud_ratio_pct'}
-            className={cn(
-              'flex-1 sm:flex-none rounded-[6px] px-2.5 py-1.5 font-medium transition-colors cursor-pointer',
-              overlayMode === 'fraud_ratio_pct'
-                ? 'bg-accent text-accent-foreground'
-                : 'text-text-secondary hover:text-text-primary',
-            )}
-          >
-            Fraud Rate (%)
-          </button>
-        </div>
-      </div>
-
-      {/* Explicit non-color-only legend */}
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-text-secondary">
-        <span className="inline-flex items-center gap-1.5 rounded-badge border border-border bg-elevated px-2.5 py-0.5">
-          <span className="h-2 w-2 rounded-full bg-accent shrink-0" aria-hidden="true" />
-          <span>Transactions (left axis)</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-badge border border-border bg-elevated px-2.5 py-0.5">
-          <span
-            className="h-0.5 w-3 border-t-2 border-dashed border-status-danger-fg shrink-0"
-            aria-hidden="true"
-          />
-          <span>
-            {overlayMode === 'fraud_count'
-              ? 'Confirmed Fraud Count (right axis)'
-              : 'Confirmed Fraud Rate % (right axis)'}
-          </span>
-        </span>
-      </div>
-
-      {hourly.length === 0 ? (
-        <div className="mt-4">
-          <EmptyState
-            compact
-            icon={<Clock className="h-5 w-5" />}
-            title="No hourly breakdown available"
-            description="The backend returned an empty hourly_breakdown array for this dataset."
-          />
-        </div>
-      ) : (
-        <div
-          className="mt-4 h-[250px] sm:h-[275px] w-full min-w-0"
-          role="img"
-          aria-label={`Hourly transaction count and confirmed fraud ${overlayMode === 'fraud_count' ? 'count' : 'rate'} across the 48-hour relative window`}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart
-              data={hourly}
-              margin={{ top: 8, right: 6, left: -10, bottom: 0 }}
+            <button
+              type="button"
+              onClick={() => setOverlayMode('fraud_count')}
+              aria-pressed={overlayMode === 'fraud_count'}
+              className={cn(
+                'flex-1 sm:flex-none -mb-px border-b-2 px-3 py-2 font-medium transition-colors cursor-pointer',
+                overlayMode === 'fraud_count'
+                  ? 'border-accent text-text-primary'
+                  : 'border-transparent text-text-secondary hover:text-text-primary',
+              )}
             >
-              <defs>
-                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                  <stop
-                    offset="5%"
-                    stopColor="var(--accent-primary)"
-                    stopOpacity={0.34}
-                  />
-                  <stop
-                    offset="95%"
-                    stopColor="var(--accent-primary)"
-                    stopOpacity={0.02}
-                  />
-                </linearGradient>
-              </defs>
-              <CartesianGrid
-                stroke="var(--border-subtle)"
-                strokeDasharray="3 3"
-                vertical={false}
-              />
-              <XAxis
-                dataKey="hour_index"
-                tickFormatter={(h: number) => `${h}h`}
-                stroke="var(--text-secondary)"
-                tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
-                tickLine={false}
-                axisLine={{ stroke: 'var(--border-subtle)' }}
-                minTickGap={22}
-              />
-              <YAxis
-                yAxisId="tx"
-                stroke="var(--text-secondary)"
-                tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
-                tickFormatter={(v: number) => formatCompactNumber(v, 0)}
-                tickLine={false}
-                axisLine={false}
-                width={44}
-              />
-              <YAxis
-                yAxisId="fraud"
-                orientation="right"
-                stroke="var(--status-danger-fg)"
-                tick={{ fill: 'var(--status-danger-fg)', fontSize: 11 }}
-                tickFormatter={(v: number) =>
-                  overlayMode === 'fraud_ratio_pct'
-                    ? `${Number(v).toFixed(1)}%`
-                    : formatNumber(v, { maximumFractionDigits: 0 })
-                }
-                tickLine={false}
-                axisLine={false}
-                width={42}
-              />
-              <Tooltip content={<CustomTimeTooltip />} />
-              <Area
-                yAxisId="tx"
-                type="monotone"
-                dataKey="transaction_count"
-                name="Transactions"
-                stroke="var(--accent-secondary)"
-                strokeWidth={2}
-                fill={`url(#${gradientId})`}
-                isAnimationActive={false}
-              />
-              <Line
-                yAxisId="fraud"
-                type="monotone"
-                dataKey={overlayMode}
-                name={
-                  overlayMode === 'fraud_count' ? 'Confirmed Fraud' : 'Fraud Rate %'
-                }
-                stroke="var(--status-danger-fg)"
-                strokeWidth={2}
-                strokeDasharray="4 3"
-                dot={false}
-                activeDot={{ r: 4, fill: 'var(--status-danger-fg)' }}
-                isAnimationActive={false}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
+              Fraud Count
+            </button>
+            <button
+              type="button"
+              onClick={() => setOverlayMode('fraud_ratio_pct')}
+              aria-pressed={overlayMode === 'fraud_ratio_pct'}
+              className={cn(
+                'flex-1 sm:flex-none -mb-px border-b-2 px-3 py-2 font-medium transition-colors cursor-pointer',
+                overlayMode === 'fraud_ratio_pct'
+                  ? 'border-accent text-text-primary'
+                  : 'border-transparent text-text-secondary hover:text-text-primary',
+              )}
+            >
+              Fraud Rate (%)
+            </button>
+          </div>
         </div>
-      )}
 
-      {/* Factual API-only caption */}
-      <div className="mt-4 flex flex-col gap-2 rounded-lg border border-border-subtle bg-canvas/60 px-3.5 py-2.5 text-xs text-text-secondary">
-        <div className="flex items-start gap-2 min-w-0">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-          <p className="leading-relaxed [overflow-wrap:anywhere]">
-            {timeDistribution ? (
-              <>
-                <span className="font-medium text-text-primary">API Observation:</span>{' '}
-                Busiest hour is{' '}
-                <span className="font-semibold text-text-primary tabular-nums">
-                  {timeDistribution.busiest_hour.hour_window}
-                </span>{' '}
-                ({formatNumber(timeDistribution.busiest_hour.transaction_count, { maximumFractionDigits: 0 })} tx).
-                Peak fraud count occurred in{' '}
-                <span className="font-semibold text-text-primary tabular-nums">
-                  {timeDistribution.highest_fraud_count_hour.hour_window}
-                </span>{' '}
-                ({formatNumber(timeDistribution.highest_fraud_count_hour.fraud_count, { maximumFractionDigits: 0 })} fraud),
-                while peak fraud rate occurred in{' '}
-                <span className="font-semibold text-status-danger-fg tabular-nums">
-                  {timeDistribution.highest_fraud_rate_hour.hour_window}
-                </span>{' '}
-                ({formatPercent(timeDistribution.highest_fraud_rate_hour.fraud_ratio_pct, { minimumFractionDigits: 4, maximumFractionDigits: 4 })},{' '}
-                {formatNumber(timeDistribution.highest_fraud_rate_hour.fraud_count, { maximumFractionDigits: 0 })} fraud).
-                Window covers {formatNumber(timeDistribution.span_hours, { maximumFractionDigits: 1 })} relative hours only.
-              </>
-            ) : (
-              'Awaiting hourly distribution statistics from backend.'
-            )}
-          </p>
+        {/* Highlight Summary Chips & Non-Color-Only Legend */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3 text-xs text-text-secondary">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-badge border border-border bg-elevated px-2.5 py-0.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-accent shrink-0" aria-hidden="true" />
+              <span>Hourly Tx Volume (left)</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-badge border border-border bg-elevated px-2.5 py-0.5">
+              <span
+                className="h-0.5 w-3 border-t-2 border-status-danger-fg shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                {overlayMode === 'fraud_count'
+                  ? 'Confirmed Fraud Count (right)'
+                  : 'Confirmed Fraud Rate % (right)'}
+              </span>
+            </span>
+          </div>
+
+          {timeDistribution && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
+              <span className="rounded-md border border-border-subtle bg-elevated/60 px-2 py-0.5">
+                Busiest: <strong className="text-text-primary">{timeDistribution.busiest_hour.hour_window}</strong>
+              </span>
+              <span className="rounded-md border border-status-danger/30 bg-status-danger/10 px-2 py-0.5 text-status-danger-fg">
+                Peak Rate: <strong>{timeDistribution.highest_fraud_rate_hour.hour_window}</strong> (
+                {formatPercent(timeDistribution.highest_fraud_rate_hour.fraud_ratio_pct, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+              </span>
+            </div>
+          )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle/70 pt-1.5 text-[11px] font-mono text-text-secondary/90">
-          <span>Source: time_distribution.hourly_breakdown</span>
-          <span>dataset_id={datasetId ?? '—'}</span>
-        </div>
+
+        {hourly.length === 0 ? (
+          <div className="mt-4">
+            <EmptyState
+              compact
+              icon={<Clock className="h-5 w-5" />}
+              title="No hourly breakdown available"
+              description="The backend returned an empty hourly_breakdown array for this dataset."
+            />
+          </div>
+        ) : (
+          <div
+            className="mt-4 h-[255px] sm:h-[280px] w-full min-w-0"
+            role="img"
+            aria-label={`Hourly transaction volume bars and confirmed fraud ${overlayMode === 'fraud_count' ? 'count' : 'rate'} line across the 48-hour relative window`}
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart
+                data={hourly}
+                margin={{ top: 10, right: 6, left: -10, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id={barGradientId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--accent-text)" stopOpacity={0.9} />
+                    <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity={0.45} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  stroke="var(--border-subtle)"
+                  strokeDasharray="3 3"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="hour_index"
+                  tickFormatter={(h: number) => `${h}h`}
+                  stroke="var(--text-secondary)"
+                  tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={{ stroke: 'var(--border-subtle)' }}
+                  minTickGap={22}
+                />
+                <YAxis
+                  yAxisId="tx"
+                  stroke="var(--text-secondary)"
+                  tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+                  tickFormatter={(v: number) => formatCompactNumber(v, 0)}
+                  tickLine={false}
+                  axisLine={false}
+                  width={44}
+                />
+                <YAxis
+                  yAxisId="fraud"
+                  orientation="right"
+                  stroke="var(--status-danger-fg)"
+                  tick={{ fill: 'var(--status-danger-fg)', fontSize: 11 }}
+                  tickFormatter={(v: number) =>
+                    overlayMode === 'fraud_ratio_pct'
+                      ? `${Number(v).toFixed(1)}%`
+                      : formatNumber(v, { maximumFractionDigits: 0 })
+                  }
+                  tickLine={false}
+                  axisLine={false}
+                  width={42}
+                />
+                <Tooltip
+                  cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
+                  content={<CustomTimeTooltip />}
+                />
+                <Bar
+                  yAxisId="tx"
+                  dataKey="transaction_count"
+                  name="Transactions"
+                  fill={`url(#${barGradientId})`}
+                  radius={[3, 3, 0, 0]}
+                  barSize={12}
+                  isAnimationActive={false}
+                />
+                <Line
+                  yAxisId="fraud"
+                  type="monotone"
+                  dataKey={overlayMode}
+                  name={
+                    overlayMode === 'fraud_count' ? 'Confirmed Fraud' : 'Fraud Rate %'
+                  }
+                  stroke="var(--status-danger-fg)"
+                  strokeWidth={2}
+                  dot={{ r: 2, fill: 'var(--status-danger-fg)', strokeWidth: 0 }}
+                  activeDot={{ r: 4.5, fill: 'var(--status-danger-fg)' }}
+                  isAnimationActive={false}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </div>
+
+      <ChartCommentaryPanel
+        finding={findingText}
+        evidence={evidenceText}
+        interpretation={interpretationText}
+        recommendedAction={actionText}
+        source="time_distribution.hourly_breakdown"
+        datasetId={datasetId}
+      />
     </Card>
   );
 }

@@ -148,24 +148,26 @@ export function StatCard({
         : Minus;
 
   return (
-    <Card className={cn('flex flex-col justify-between gap-3 p-4 sm:p-5', className)}>
+    <Card
+      className={cn(
+        'flex flex-col justify-between gap-3 p-4 sm:p-5 hover-surface',
+        className,
+      )}
+    >
       <div className="flex items-start justify-between gap-2.5 min-w-0">
-        <div className="flex items-start gap-2.5 min-w-0 flex-1">
-          {icon && (
-            <span
-              className={cn(
-                'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border',
-                ICON_TONE_CLASSES[tone],
-              )}
-              aria-hidden="true"
-            >
-              {renderIconNode(icon)}
-            </span>
-          )}
-          <p className="min-w-0 flex-1 pt-0.5 text-xs font-medium leading-snug text-text-secondary [overflow-wrap:anywhere]">
-            {label}
-          </p>
-        </div>
+        {icon ? (
+          <span
+            className={cn(
+              'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border',
+              ICON_TONE_CLASSES[tone],
+            )}
+            aria-hidden="true"
+          >
+            {renderIconNode(icon)}
+          </span>
+        ) : (
+          <div aria-hidden="true" />
+        )}
 
         {statusBadge && (
           <div className="shrink-0 max-w-full">
@@ -180,12 +182,15 @@ export function StatCard({
         )}
       </div>
 
-      <div className="min-w-0">
+      <div className="min-w-0 space-y-1">
+        <p className="min-w-0 text-xs font-medium leading-snug text-text-secondary [overflow-wrap:anywhere]">
+          {label}
+        </p>
         <data
           value={dataValue}
           title={valueTitle}
           className={cn(
-            'block font-display text-xl sm:text-2xl font-bold tracking-tight leading-tight tabular-nums min-w-0 max-w-full [overflow-wrap:anywhere]',
+            'block font-display text-2xl sm:text-[26px] font-bold tracking-tight leading-tight tabular-nums min-w-0 max-w-full [overflow-wrap:anywhere]',
             VALUE_TONE_CLASSES[tone],
           )}
         >
