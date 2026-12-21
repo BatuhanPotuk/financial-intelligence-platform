@@ -294,12 +294,28 @@
   .dash-reveal-4 { animation-delay: 72ms; }
   .dash-reveal-5 { animation-delay: 96ms; }
   .dash-reveal-6 { animation-delay: 120ms; }
+
+  /* Subtle chat message entrance: GPU transform + opacity only, 160ms */
+  .chat-msg-in {
+    animation: chatMsgIn 160ms var(--ease-out) both;
+  }
 }
 
 @keyframes dashRevealIn {
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes chatMsgIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -343,7 +359,8 @@
   .animate-bounce,
   .animate-ping,
   .animate-pulse,
-  .dash-reveal {
+  .dash-reveal,
+  .chat-msg-in {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

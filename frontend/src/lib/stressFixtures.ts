@@ -1,4 +1,5 @@
 import type { BadgeStatus } from '@/components/ui/Badge';
+import type { AssistantChatMessage } from '@/hooks/useAssistantChat';
 import type {
   DecisionSupportResponse,
   FinancialAnalysisResponse,
@@ -394,3 +395,90 @@ export const DEV_DASHBOARD_STRESS_DATA: DevDashboardStressBundle = {
     warnings: [],
   },
 };
+
+/**
+ * Day 8 AI Assistant worst-case break-ui fixture (`?stress=worst`, DEV-only, tree-shaken from production).
+ * Tests wide Markdown tables, unbreakable code blocks, ultra-long PDF filenames, multi-intent badges,
+ * and collapsible analytical evidence across 375px–1440px viewports.
+ */
+export const DEV_ASSISTANT_STRESS_MESSAGES: readonly AssistantChatMessage[] = [
+  {
+    id: 'stress-user-1',
+    role: 'user',
+    content: DEV_STRESS_FIXTURE.assistant.userQuestion,
+    createdAt: '2026-12-21T19:45:00Z',
+    datasetId: 999,
+    documentId: null,
+  },
+  {
+    id: 'stress-assistant-1',
+    role: 'assistant',
+    createdAt: '2026-12-21T19:45:04Z',
+    datasetId: 999,
+    documentId: null,
+    content: [
+      '### Stress Fixture Grounded Summary',
+      '',
+      'This **DEV stress fixture** validates Markdown headings, **bold emphasis**, bullet lists, wide GFM tables, and long code blocks without breaking `375px` mobile layouts:',
+      '',
+      '- **Gross Flow (unitless):** `9,999,999,999.99` (never revenue or profit)',
+      '- **Confirmed Fraud vs. Anomalies:** `0` confirmed fraud vs. `0` anomalies (`Anomaly ≠ Fraud`)',
+      '',
+      '| Segment Bracket | Transactions | Share (%) | Confirmed Fraud | Fraud Rate (%) | Gross Flow (Unitless) | Control Status |',
+      '| --- | ---: | ---: | ---: | ---: | ---: | --- |',
+      '| 0.00 | 1,200,000 | 9.35% | 0 | 0.0000% | 0.00 | Monitoring |',
+      '| 0.01 - 10 | 4,800,000 | 37.38% | 0 | 0.0000% | 24,000,000.00 | Baseline |',
+      '| > 5,000 | 100,000 | 0.78% | 0 | 0.0000% | 8,110,499,999.99 | High-Value Review |',
+      '',
+      '```json',
+      '{"endpoint":"/api/v1/assistant/query","trace_id":"TRACE-20261221-99887766554433221100AABBCCDDEEFF-UNBREAKABLE","status":"completed"}',
+      '```',
+    ].join('\n'),
+    response: {
+      question: DEV_STRESS_FIXTURE.assistant.userQuestion,
+      intent: 'document_search',
+      intents: ['document_search', 'financial_analytics', 'anomaly_analysis'],
+      is_multi_intent: true,
+      intent_confidence: 0.99,
+      intent_method: 'rule_based',
+      answer: '',
+      sources: [
+        {
+          chunk_id: 'stress-chunk-1',
+          document_id: 'stress-doc-1',
+          document_name: DEV_STRESS_FIXTURE.assistant.longRagSource,
+          page_number: 142,
+          chunk_index: 18,
+          similarity_score: 0.9998,
+          text: 'DEV STRESS FIXTURE: All flagged statistical anomalies exceeding the operational review threshold must undergo manual analyst verification prior to any card restriction. An anomaly score alone does not establish confirmed fraud.',
+        },
+      ],
+      analytical_data: {
+        financial_analytics: {
+          dataset_id: 999,
+          dataset_name: DEV_STRESS_FIXTURE.datasetName,
+          cached: true,
+          overview: DEV_DASHBOARD_STRESS_DATA.financialAnalysis.analysis.overview,
+        },
+        anomaly_analysis: {
+          dataset_id: 999,
+          run_id: 999,
+          algorithm: 'IsolationForest',
+          parameters: DEV_DASHBOARD_STRESS_DATA.anomalyEvaluation.run.parameters,
+          total_records: 12_840_950,
+          anomaly_count: 0,
+          anomaly_ratio_pct: 0,
+          disclaimer: 'Statistical anomalies are not confirmed fraud.',
+          evaluation: DEV_DASHBOARD_STRESS_DATA.anomalyEvaluation.evaluation,
+          top_anomalies: [],
+        },
+      },
+      provider: 'gemini',
+      model: 'gemini-3.5-flash-lite',
+      token_usage: { prompt_tokens: 1850, completion_tokens: 620, total_tokens: 2470 },
+      status: 'completed',
+      warnings: [],
+      error: null,
+    },
+  },
+];
