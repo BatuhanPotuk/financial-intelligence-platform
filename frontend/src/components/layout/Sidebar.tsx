@@ -45,7 +45,7 @@ const HEALTH_STATUS_STYLES: Record<HealthConnectionStatus, HealthPillStyle> = {
     pillClass: 'border-border-subtle bg-elevated text-text-secondary',
   },
   connected: {
-    label: 'API Online',
+    label: 'API Connected',
     dotClass: 'bg-status-success',
     pillClass: 'border-status-success/30 bg-status-success/15 text-status-success-fg',
   },
@@ -62,7 +62,7 @@ const HEALTH_STATUS_STYLES: Record<HealthConnectionStatus, HealthPillStyle> = {
   offline: {
     label: 'API Offline',
     dotClass: 'bg-status-danger',
-    pillClass: 'border-border-subtle bg-elevated text-text-secondary',
+    pillClass: 'border-status-danger/35 bg-status-danger/10 text-status-danger-fg',
   },
 };
 

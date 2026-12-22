@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useDataset } from '@/context/DatasetContext';
 import { useHealthStatus } from '@/hooks/useHealthStatus';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -15,10 +15,11 @@ export interface AppShellProps {
 }
 
 export function AppShell({ children, datasetLabel }: AppShellProps) {
+  const location = useLocation();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const healthState = useHealthStatus({ autoCheck: false });
+  const healthState = useHealthStatus({ autoCheck: true });
   const datasetState = useDataset();
   const { isStressMode: rawStressMode, hasStressParam, setStressMode } = useStressMode();
   const isStressMode = import.meta.env.DEV && rawStressMode;
@@ -28,6 +29,11 @@ export function AppShell({ children, datasetLabel }: AppShellProps) {
       setIsSidebarOpen(false);
     }
   }, [isDesktop, isSidebarOpen]);
+
+  // Reset scroll position on route change so PageHeader never sits clipped under the sticky Navbar
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [location.pathname]);
 
   const effectiveDatasetLabel =
     datasetLabel ??
