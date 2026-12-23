@@ -1,227 +1,248 @@
 # AI-Powered Financial Intelligence Platform
 
-Finansal işlem verilerini analiz eden, olağan dışı işlem davranışlarını tespit eden, kurumsal dokümanlarda semantik bilgi erişimi (RAG) sunan ve doğal dil sorularını doğrulanmış veriye dayalı (grounded) yanıtlayan AI destekli karar destek platformu.
+<p align="left">
+  <strong>English</strong> | <a href="docs/README.tr.md">Türkçe (Turkish)</a>
+</p>
 
-- **1. Gün (Tamamlandı):** Credit Card Fraud Detection veri seti üzerinde CSV doğrulama, kontrollü temizlik, PostgreSQL entegrasyonu (`Dataset ID = 1`), 10 metrikli finansal analiz, Isolation Forest anomali tespiti ve dengesiz sınıf değerlendirme API'leri.
-- **2. Gün (Tamamlandı):** Finansal PDF/TXT doküman yükleme, `PyMuPDF`/TXT metin çıkarma, örtüşen chunking, embedding üretimi (yerel `FastEmbed` veya `Gemini`/`OpenAI` API), `Qdrant` vektör veritabanı ve kaynak/sayfa referanslı semantik arama altyapısı.
-- **3. Gün (Tamamlandı):** Hibrit (önce Python kuralı, belirsizse LLM fallback) ve çoklu-intent destekli yönlendirme, merkezi LLM istemcisi (`Google Gemini`, `OpenAI`, yerel `Ollama`), RAG + LLM kaynaklı soru-cevap, backend analitik + LLM entegrasyonu ve `POST /api/v1/assistant/query` API'si.
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-v0.5.0-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18%20%2B%20TypeScript-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20DB-DC244C)
+![Tests](https://img.shields.io/badge/Backend%20Tests-71%20Passed-16A34A)
 
----
+An end-to-end **Financial Intelligence, Anomaly Detection, RAG, and Decision Support Platform** built with **FastAPI**, **PostgreSQL**, **Scikit-learn / XGBoost**, **Qdrant**, **Google Gemini (provider-independent)**, and a dark-mode **React + TypeScript + Recharts** executive dashboard.
 
-## Teknoloji Yığını ve Seçim Gerekçeleri
-
-### 1. Gün — Veri, Analitik & Anomali Tespiti
-- **Backend & API:** Python 3.14, FastAPI (`v0.3.0`), Uvicorn, Pydantic v2, Pydantic Settings
-- **Veri İşleme & Analitik:** Pandas, NumPy
-- **Anomali Tespiti:** Scikit-learn (`IsolationForest`, `RobustScaler`, `average_precision_score`, `roc_auc_score`)
-- **Veritabanı:** PostgreSQL 16, SQLAlchemy 2.0, `psycopg2-binary` (toplu aktarım için PostgreSQL `COPY`)
-
-### 2. Gün — RAG Altyapısı & Belge Zekâsı
-| Bileşen | Seçilen Teknoloji | Seçim Gerekçesi |
-|---|---|---|
-| **PDF Metin Çıkarma** | `PyMuPDF` (`pymupdf`) | Hızlı C tabanlı motor, sayfa bazlı (`page_number`) güvenilir metin çıkarımı, harici Java bağımlılığı yok. |
-| **Metin Temizleme & Chunking** | Saf Python | `chunk_size`, `chunk_overlap`, deterministik `chunk_id` ve sayfa referansı üzerinde tam kontrol; gereksiz framework karmaşıklığı eklemez. |
-| **Embedding Üretimi** | Merkezi `EmbeddingProvider` (`fastembed` yerel varsayılan + `Gemini` / `OpenAI` API) | Yerel `BAAI/bge-small-en-v1.5` (~50 MB CPU ONNX) API anahtarı olmadan pratik semantik arama sağlar; `.env` üzerinden harici API'ye geçişi destekler. |
-| **Vektör Veritabanı** | `Qdrant` (`qdrant-client`, yerel kalıcı mod) | Pydantic v2 / Python 3.14 uyumlu, ek Docker konteyneri gerektirmez (`data/vector_store/`), kosinüs benzerliği, `document_id` filtresi ve deterministik UUID5 ile duplikat önleme sunar. |
-
-### 3. Gün — LLM Entegrasyonu & Hibrit Yönlendirme
-| Bileşen | Seçilen Teknoloji | Seçim Gerekçesi |
-|---|---|---|
-| **LLM İstemcisi** | Merkezi `BaseLLMProvider` (`httpx` üzerinden `Google Gemini`, `OpenAI`, yerel `Ollama`) | Ek ağır SDK gerektirmez (`httpx` zaten kurulu), varsayılan `gemini-3.5-flash-lite` ile başlık tabanlı (`x-goog-api-key`) güvenli kimlik doğrulama, timeout ve `429`/`5xx` yeniden deneme sağlar. |
-| **Intent Sınıflandırma** | Hibrit `HybridIntentClassifier` (Python kuralları + opsiyonel LLM fallback) | Belirgin sorularda `<1 ms` hız ve `0 token` maliyeti; belirsiz sorularda LLM fallback; tek soruda birden fazla alanı kapsayan **çoklu-intent** desteği. |
-| **Test** | `pytest` + `httpx.MockTransport` | 55 otomatik birim ve API entegrasyon testi; ücretli API çağrısı yapmadan ve PostgreSQL Dataset ID 1'e dokunmadan çalışır. |
+It ingests high-volume transaction data (`284,807` card transactions) and financial policy documents (PDF/TXT), computes deterministic financial analytics, scores statistical anomalies with Isolation Forest, benchmarks 5 ML models across 3 learning paradigms, retrieves policy citations via Qdrant RAG, and synthesizes evidence-backed risk assessments and natural-language answers without letting an LLM invent numbers or hallucinate documents.
 
 ---
 
-## Klasör ve Sistem Mimarisi
+## Key Capabilities (End-to-End)
 
-```text
-financial-intelligence-platform/
-├── backend/
-│   ├── app/
-│   │   ├── main.py                  # FastAPI giriş noktası (v0.3.0, 15 endpoint) & Swagger (/docs)
-│   │   ├── config.py                # .env tabanlı merkezi DB, RAG & LLM ayarları
-│   │   ├── api/routes/              # HTTP katmanı: datasets, analytics, anomalies, documents, assistant
-│   │   ├── database/                # SQLAlchemy engine, session, PostgreSQL COPY ingestion
-│   │   ├── models/                  # ORM tabloları & Pydantic şemaları
-│   │   ├── data_processing/         # 1. Gün: CSV yükleme, doğrulama, temizleme, profilleme
-│   │   ├── financial_analytics/     # 1. Gün: 10 temel finansal metrik, tutar & zaman dağılımları
-│   │   ├── anomaly_detection/       # 1. Gün: Isolation Forest & PR-AUC/F1/Precision@K
-│   │   ├── rag/                     # 2. Gün: text_extractor, chunker, embeddings, vector_store
-│   │   ├── llm/                     # 3. Gün: LLM & hibrit yönlendirme çekirdeği
-│   │   │   ├── intent_classifier.py # Kural öncelikli + LLM fallback çoklu-intent sınıflandırıcı
-│   │   │   ├── prompts.py           # Halüsinasyon önleyici grounding prompt şablonları
-│   │   │   └── client.py            # Gemini / OpenAI / Ollama merkezi LLM istemcisi
-│   │   └── services/                # Orkestrasyon: dataset, analytics, anomaly, document, retrieval, assistant
-│   ├── scripts/                     # CLI doğrulama script'leri ve örnek finansal politika belgesi
-│   ├── tests/                       # 55 pytest birim & API entegrasyon testi
-│   └── requirements.txt
-├── data/
-│   ├── raw/                         # Orijinal değiştirilmemiş creditcard.csv (Git dışı)
-│   ├── processed/                   # Geçici çıktılar (Git dışı)
-│   ├── documents/                   # Yüklenen PDF/TXT belgeleri - UUID dosya adları (Git dışı)
-│   └── vector_store/                # Yerel kalıcı Qdrant vektör veritabanı (Git dışı)
-├── .env.example
-├── .gitignore
-└── README.md
-```
+- **Financial Analytics & PostgreSQL Ingestion:** Bulk CSV ingestion via PostgreSQL `COPY`, 10 verified financial metrics, amount percentiles (`p25–p99`), class comparisons, 8 amount brackets, and 48-hour relative hourly distributions.
+- **Production Anomaly Detection:** Unsupervised **Isolation Forest** baseline (`contamination=0.002`, `n_estimators=200`) with full confusion matrix (`TP/FP/FN/TN`), `Precision`, `Recall`, `F1-Score`, `PR-AUC` (`85.36x` lift over random baseline), `ROC-AUC`, and `Precision@K` (`Top-100 / Top-500 / Top-1000`).
+- **Controlled ML Model Benchmarking:** Zero-leakage `60/20/20` stratified comparison across **Existing Isolation Forest**, **Improved Isolation Forest**, **Local Outlier Factor (LOF)**, **Random Forest**, and **XGBoost** with explicit shadow-mode governance (no automatic production promotion).
+- **Document Processing & Qdrant RAG:** Safe PDF/TXT upload, `PyMuPDF` page-preserving extraction, configurable overlapping chunking, local CPU **FastEmbed** (`BAAI/bge-small-en-v1.5`, zero API quota) or cloud embeddings, and persistent **Qdrant** semantic search with deterministic deduplication.
+- **Grounded Multi-Intent AI Assistant:** Hybrid rule-first + optional LLM-fallback router supporting single- and multi-intent questions (`financial_analytics`, `anomaly_analysis`, `document_search`, `general`). Pure document queries with `0` retrieved chunks short-circuit to `insufficient_context` without calling the LLM.
+- **Automated AI Insights & Decision Support Engine:** Bonferroni-adjusted Wilson confidence intervals, transparent `0–100` dataset-level risk index with `<50%` `insufficient_evidence` guard, 10 prioritized recommendations, strict separation of observed metrics vs. model estimates, and optional on-demand Gemini enrichment (`use_llm=false` by default = `0` LLM tokens on page load) with automatic deterministic fallback.
+- **5-Page Live Executive Web App:** Responsive React + TypeScript + Tailwind + Recharts interface (`Dashboard`, `Anomaly Detection`, `Decision Support`, `AI Assistant`, `Reports & Export Center`) supporting real client-side `.csv`, `.json`, and `.md` exports, automatic `/health` monitoring, and `375px` mobile ergonomics.
 
-### 3. Gün Doğal Dil Asistan Akışı (`POST /api/v1/assistant/query`)
-```text
-Kullanıcı Sorusu ──► Hibrit Intent Sınıflandırıcı (Önce Python kuralları, belirsizse LLM fallback)
-                           │
-         ┌─────────────────┼─────────────────┬──────────────────┐
-         ▼                 ▼                 ▼                  ▼
-financial_analytics  anomaly_analysis  document_search       general
-(1. Gün Pandas/DB)  (1. Gün IsoForest) (2. Gün Qdrant RAG)  (Kavramsal)
-         │                 │                 │                  │
-         │                 │      [0 pasaj? -> LLM çağrılmaz,   │
-         │                 │       insufficient_context döner]  │
-         └─────────────────┴─────────────────┴──────────────────┘
-                                   │  Çoklu-intent destekli doğrulanmış bağlam
-                                   ▼
-                     Grounded Prompt Builder (prompts.py)
-                     (Sayı uydurma yok, kaynak/sayfa zorunlu, anomali ≠ fraud)
-                                   │
-                                   ▼
-                     LLM Provider (Gemini / OpenAI / Ollama)
-                                   │
-                                   ▼
-            JSON Yanıt: answer + intent(s) + sources + analytical_data + token_usage
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    subgraph Frontend["Frontend (React 18 + TypeScript + Vite + Recharts)"]
+        UI["5 Live Pages: Dashboard · Anomalies · Decision Support · AI Assistant · Reports"]
+        Proxy["Vite Dev Proxy (/api & /health)"]
+        UI --> Proxy
+    end
+
+    subgraph Backend["FastAPI Backend (v0.5.0 · 17 Endpoints)"]
+        API["REST Routers (/api/v1/*)"]
+        Router["Hybrid Multi-Intent Router (Rules + LLM Fallback)"]
+        Analytics["Financial Analytics & Decision Support Engine (Pandas + Wilson/Bonferroni)"]
+        Anomaly["Isolation Forest Detector & Evaluator"]
+        RAG["PyMuPDF + Chunker + FastEmbed Retrieval"]
+        LLM["Provider-Independent LLM Client (Gemini / OpenAI / Ollama)"]
+
+        API --> Analytics
+        API --> Anomaly
+        API --> RAG
+        API --> Router
+        Router --> Analytics
+        Router --> Anomaly
+        Router --> RAG
+        Analytics --> LLM
+        Anomaly --> LLM
+        RAG --> LLM
+    end
+
+    subgraph Storage["Persistence & Offline Benchmarks"]
+        PG[("PostgreSQL 16\n(datasets, transactions, anomaly_runs, documents)")]
+        Qdrant[("Qdrant Vector DB\n(persistent local chunks + cosine search)")]
+        Exp["Offline ML Artifacts\n(docs/model-experiments/experiment_results.json)"]
+    end
+
+    Proxy --> API
+    Analytics <--> PG
+    Anomaly <--> PG
+    RAG <--> PG
+    RAG <--> Qdrant
+    Analytics -. read-only .-> Exp
 ```
 
 ---
 
-## Kurulum
+## Interface Showcase (5 Live Pages)
 
-### 1. Sanal ortam oluştur ve bağımlılıkları kur (Windows)
+Screenshots are organized under `docs/screenshots/` (captured from the live local stack on Dataset #1 `creditcard.csv`):
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r backend\requirements.txt
-```
+| Page | Route | What It Connects To & Displays | Screenshot File |
+|---|---|---|---|
+| **Dashboard Overview** | `/` | 6 Stripe-style KPI cards (`284.8K` tx, `25.16M` unitless gross flow, separated Average `88.35` & Median `22.00`, Confirmed Fraud `492`, Detected Anomalies `570`), 4 Recharts visuals, 2×2 `ACTUAL × PREDICTED` Confusion Matrix, 4-part `Finding / Evidence / Interpretation / Recommended Action` panels, and locked on-demand Gemini enrichment. | `docs/screenshots/dashboard.png` |
+| **Anomaly Detection** | `/anomalies` | Paginated, searchable, sortable outlier console (`ROW-ID`, relative time, unitless amount, anomaly score, separate Ground-Truth `TP`/`FP` column), active Production Isolation Forest vs. read-only Offline ML Benchmarks selector, and confirmed `Run Detection`. | `docs/screenshots/anomalies.png` |
+| **Decision Support** | `/decision-support` | `75.0 / 100 (HIGH)` dataset risk index, 6 category evaluations, 3-part epistemic separation (`Verified Findings` / `Model Outputs` / `Interpretations`), priority-filtered recommendations with evidence & limitations, and opt-in Gemini enrichment. | `docs/screenshots/decision-support.png` |
+| **AI Assistant** | `/assistant` | Live `POST /api/v1/assistant/query` chat, safe GFM Markdown rendering (`react-markdown` + `remark-gfm`), multi-intent badges, collapsible verified backend evidence, `RAG Document Scope` filter, and clickable page/chunk citation cards. | `docs/screenshots/ai-assistant.png` |
+| **Reports & Export Center** | `/reports` | Live master-detail preview and real browser Blob downloads: Executive Summary (`.md`), Decision Support Risk Report (`.json`), Financial Analytics Snapshot (`.json`), Anomaly Records (`.csv`) + Evaluation (`.json`), and `Export All Bundle (JSON)`. | `docs/screenshots/reports.png` |
 
-### 2. Ortam değişkenlerini (`.env`) ayarla
+> **Live UI Screenshots:** Once captured into `docs/screenshots/` using the project's live stack (`dashboard.png`, `anomalies.png`, `decision-support.png`, `ai-assistant.png`, `reports.png`), they render directly below:
 
+| Executive Dashboard | Anomaly Detection |
+| :---: | :---: |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Anomaly Detection](docs/screenshots/anomalies.png) |
+
+| Decision Support | AI Assistant (RAG + Gemini) | Reports & Export Center |
+| :---: | :---: | :---: |
+| ![Decision Support](docs/screenshots/decision-support.png) | ![AI Assistant](docs/screenshots/ai-assistant.png) | ![Reports](docs/screenshots/reports.png) |
+
+---
+
+## ML Model Comparison Results
+
+Five models across three learning paradigms were evaluated offline on an identical zero-leakage **60% Train (`170,883` tx, `295` fraud) / 20% Validation (`56,962` tx, `99` fraud) / 20% Locked Test (`56,962` tx, `98` fraud)** stratified split (`RobustScaler` fitted on Train only).
+
+Full report: [docs/model-experiments/day4_model_comparison_report.md](docs/model-experiments/day4_model_comparison_report.md) · Raw JSON: [docs/model-experiments/experiment_results.json](docs/model-experiments/experiment_results.json)
+
+| Model | Paradigm | Precision | Recall | F1-Score | PR-AUC | ROC-AUC | TP | FP | FN | Train (s) | Predict (s) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Existing Isolation Forest** | Unsupervised | `0.2586` | `0.3061` | `0.2804` | `0.1564` | `0.9539` | `30` | `86` | `68` | `2.663` | `1.285` |
+| **Improved Isolation Forest** (`F3`, `n=100`, `max_samples=0.05`) | Unsupervised | `0.3000` | `0.3673` | `0.3303` | `0.2826` | `0.9598` | `36` | `84` | `62` | `2.408` | `0.926` |
+| **Local Outlier Factor (LOF)** (`normal-only`, `novelty=True`, `k=50`) | Semi-Supervised | `0.4129` | `0.6531` | `0.5059` | `0.3791` | `0.9565` | `64` | `91` | `34` | `216.126` | `142.579` |
+| **Random Forest** (`n=200`, `max_depth=14`, `thr=0.3493`) | Supervised | `0.8283` | **`0.8367`** | `0.8325` | `0.8301` | `0.9642` | **`82`** | `17` | **`16`** | `206.256` | `0.529` |
+| **XGBoost** (`scale_pos_weight=1.0`, `thr=0.4655`) | Supervised | **`0.9186`** | `0.8061` | **`0.8587`** | **`0.8718`** | **`0.9783`** | `79` | **`7`** | `19` | `12.829` | **`0.224`** |
+
+> **Governance Note:** Unsupervised models (`Isolation Forest`) do not see fraud labels and detect statistical novelty; supervised models (`XGBoost`, `Random Forest`) learn from labeled fraud. Because `creditcard.csv` retains `1,081` exact duplicate rows (`19` fraud) and has only `98` test frauds without an out-of-time split, **no offline candidate is auto-promoted** — the active PostgreSQL production baseline remains `Isolation Forest` (`PR-AUC 0.1475`, `570` flagged anomalies, `TP=136`, `FP=434`, `FN=356` on full 284,807 rows), while `XGBoost` is recommended for **shadow-mode validation** (`REC-ML-01`).
+
+| Precision / Recall / F1 / PR-AUC | Precision-Recall Curves | Training & Inference Latency |
+| :---: | :---: | :---: |
+| ![Metric Comparison](docs/model-experiments/figures/precision_recall_comparison.png) | ![PR Curves](docs/model-experiments/figures/pr_curves.png) | ![Latency](docs/model-experiments/figures/training_and_inference_times.png) |
+
+---
+
+## Technical Documentation & Case Study Index
+
+| Document | Scope |
+|---|---|
+| [docs/CASE_STUDY.md](docs/CASE_STUDY.md) | 15-section executive financial intelligence & fraud risk case study on `creditcard.csv` |
+| [docs/DECISION_SUPPORT.md](docs/DECISION_SUPPORT.md) | Statistical risk engine (`Wilson` + `Bonferroni`), equal-weight index, and 10 prioritized recommendation rules |
+| [docs/AI_INSIGHTS.md](docs/AI_INSIGHTS.md) | Automated financial insights architecture, grounding boundaries, and deterministic fallback behavior |
+| [docs/model-experiments/day4_model_comparison_report.md](docs/model-experiments/day4_model_comparison_report.md) | Detailed Day 4 ML experimentation methodology, ablation study, and FP/FN monetary error analysis |
+| [docs/model-experiments/day4_model_comparison.ipynb](docs/model-experiments/day4_model_comparison.ipynb) | Reproducible Google Colab experiment notebook |
+| [docs/README.tr.md](docs/README.tr.md) | Full Turkish documentation (Türkçe dokümantasyon) |
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 18, TypeScript 5.6, Vite 6, Tailwind CSS 3.4, React Router 6, Axios, Recharts 2.15, Lucide React, `react-markdown`, `remark-gfm` |
+| **Backend & API** | Python 3.11+, FastAPI (`v0.5.0`), Uvicorn, Pydantic v2, Pydantic Settings, SQLAlchemy 2.0, `httpx` |
+| **Data & ML** | Pandas, NumPy, Scikit-learn (`IsolationForest`, `LocalOutlierFactor`, `RandomForestClassifier`, `RobustScaler`), XGBoost |
+| **RAG & LLM** | PyMuPDF (`pymupdf`), FastEmbed (`BAAI/bge-small-en-v1.5`), Qdrant (`qdrant-client`), Provider-Independent LLM Client (`Google Gemini`, `OpenAI`, `Ollama`) |
+| **Storage & Testing** | PostgreSQL 16 (`psycopg2-binary`, bulk `COPY`), Persistent Local Qdrant, `pytest` (71 automated backend tests) |
+
+---
+
+## Quick Start
+
+### Prerequisites
+- **Python 3.11+**
+- **Node.js 20+** and `npm`
+- **PostgreSQL 16** (local install or Docker container, e.g., `fip-postgres` on `localhost:5432`)
+- **Dataset:** Download Kaggle [Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) (`creditcard.csv`) and place it at `data/raw/creditcard.csv` (ignored by Git).
+
+### 1. Environment Configuration
 ```powershell
 Copy-Item .env.example .env
 ```
+Edit `.env` with your local PostgreSQL password and optional `GEMINI_API_KEY` (only needed for live LLM explanations and AI Assistant replies; all deterministic analytics, RAG retrieval, and tests work with zero LLM API keys).
 
-`.env` dosyası `.gitignore` ile korunur; API anahtarları ve şifreler **asla** kaynak koda yazılmaz.
+> **Frontend Proxy Note:** `frontend/.env.example` documents `VITE_API_BASE_URL`. Leaving `frontend/.env` unset defaults to `/api/v1` via Vite's built-in proxy (`frontend/vite.config.ts` → `http://127.0.0.1:8000`) with zero CORS changes required.
 
-| Değişken | Varsayılan | Açıklama |
-|---|---|---|
-| `POSTGRES_HOST` / `PORT` / `DB` / `USER` / `PASSWORD` | `localhost:5432/financial_intelligence` | PostgreSQL bağlantı bilgileri |
-| `DOCUMENTS_DIR` / `MAX_DOCUMENT_SIZE_MB` | `data/documents` / `20` | Belge depolama klasörü ve boyut sınırı |
-| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `800` / `150` | Chunk boyutu ve örtüşme karakter sayısı |
-| `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL` | `local` / `BAAI/bge-small-en-v1.5` | Embedding sağlayıcısı (`local`, `gemini`, `openai`) |
-| `VECTOR_DB_PATH` / `VECTOR_DB_COLLECTION` | `data/vector_store` / `financial_documents` | Yerel kalıcı Qdrant ayarları (opsiyonel `QDRANT_URL`) |
-| `LLM_PROVIDER` | `gemini` | LLM sağlayıcısı: `gemini`, `openai` veya `ollama` |
-| `LLM_MODEL` | `gemini-3.5-flash-lite` | Kullanılacak LLM modeli (`gpt-4o-mini` veya `llama3.2`) |
-| `LLM_TEMPERATURE` / `LLM_MAX_TOKENS` | `0.1` / `1024` | Olgusal sadakat için düşük sıcaklık ve çıktı token limiti |
-| `LLM_TIMEOUT_SECONDS` | `30.0` | LLM HTTP zaman aşımı süresi (saniye) |
-| `LLM_ENABLE_INTENT_FALLBACK` | `true` | Belirsiz sorularda hibrit LLM intent fallback'ini açar/kapatır |
-| `GEMINI_API_KEY` / `OPENAI_API_KEY` | *(yerel `.env`)* | Bulut API anahtarları (`.env` Git'e girmez) |
-| `GEMINI_BASE_URL` / `OLLAMA_BASE_URL` | *(opsiyonel)* | Vertex AI Express veya yerel Ollama URL override |
-
-### 3. PostgreSQL ve FastAPI Sunucusunu Başlat
-
+### 2. Backend Setup & Run
 ```powershell
-# Docker Desktop açıkken PostgreSQL konteynerini başlat:
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\pip.exe install -r backend\requirements.txt
+
+# Start PostgreSQL (Docker example)
 docker start fip-postgres
 
-# FastAPI sunucusunu başlat:
-cd C:\Users\berat\Desktop\finans\financial-intelligence-platform
+# Initialize tables & verify DB connection
+.\.venv\Scripts\python.exe backend\scripts\init_and_test_db.py
+
+# Start FastAPI backend on http://127.0.0.1:8000
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --reload-dir backend --host 127.0.0.1 --port 8000
 ```
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- Health Check: `http://127.0.0.1:8000/health`
 
-- **Swagger UI:** http://127.0.0.1:8000/docs
-- **Health Check:** http://127.0.0.1:8000/health
-
----
-
-## API Endpoint Özeti (Toplam 15 Endpoint)
-
-### 1. Gün — Veri Setleri, Finansal Analiz & Anomali Tespiti
-| Method | Endpoint | Açıklama |
-|---|---|---|
-| `GET` | `/health` | API ve PostgreSQL bağlantı durumu |
-| `GET` | `/api/v1/datasets` | Kayıtlı veri setlerini ve analiz durumlarını listeler |
-| `POST` | `/api/v1/datasets/upload` | CSV yükler, doğrular, temizler ve PostgreSQL'e aktarır |
-| `GET` | `/api/v1/datasets/{dataset_id}/summary` | Veri seti özeti, duplikatlar, class dağılımı ve sınırlamalar |
-| `GET` | `/api/v1/datasets/{dataset_id}/financial-analysis` | 10 temel finansal metrik, tutar dilimleri ve saatlik dağılım |
-| `POST` | `/api/v1/datasets/{dataset_id}/anomalies/detect` | Isolation Forest anomali tespitini çalıştırır |
-| `GET` | `/api/v1/datasets/{dataset_id}/anomalies/runs` | Anomali koşum geçmişini listeler |
-| `GET` | `/api/v1/datasets/{dataset_id}/anomalies` | Tespit edilen anomalileri skor sırasına göre döndürür |
-| `GET` | `/api/v1/datasets/{dataset_id}/anomalies/evaluation` | Precision, Recall, F1, PR-AUC, ROC-AUC, Confusion Matrix, Precision@K |
-
-### 2. Gün — Belge Yönetimi & Semantik Arama (RAG)
-| Method | Endpoint | Açıklama |
-|---|---|---|
-| `POST` | `/api/v1/documents/upload` | PDF veya TXT doküman yükler, doğrular ve PostgreSQL'e metadata kaydeder (`201`) |
-| `GET` | `/api/v1/documents` | Yüklenen tüm belgeleri ve işlem durumlarını listeler |
-| `GET` | `/api/v1/documents/{document_id}` | Belge metadata, sayfa/chunk sayısı ve işlem durumunu döndürür |
-| `POST` | `/api/v1/documents/{document_id}/index` | Metin çıkarma, chunking, embedding ve Qdrant indeksleme (duplikat korumalı) |
-| `POST` | `/api/v1/documents/search` | Doğal dil sorusuyla semantik arama ve kaynak pasaj döndürme |
-
-### 3. Gün — LLM Doğal Dil Finansal Asistanı
-| Method | Endpoint | Açıklama |
-|---|---|---|
-| `POST` | `/api/v1/assistant/query` | Hibrit intent yönlendirme, RAG + Analitik bağlamı ve kaynaklı LLM yanıtı |
-
----
-
-## 3. Gün Örnek Asistan İstekleri (`POST /api/v1/assistant/query`)
-
-### 1. Finansal Analitik Sorusu (Backend Pandas/PostgreSQL → Gemini)
+### 3. Frontend Setup & Run
 ```powershell
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/assistant/query" -ContentType "application/json" -Body (@{question="Ortalama islem tutari ve fraud orani nedir?"; dataset_id=1} | ConvertTo-Json) | ConvertTo-Json -Depth 6
+cd frontend
+npm install
+npm run dev -- --host 127.0.0.1 --port 5173
 ```
+- Open the live platform at `http://127.0.0.1:5173`
 
-### 2. Çoklu-Intent Sorusu (Politika RAG + Isolation Forest Anomalileri → Gemini)
+### 4. Verification & Tests
 ```powershell
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/assistant/query" -ContentType "application/json" -Body (@{question="According to the financial policy, how should we review the detected anomalies?"; dataset_id=1} | ConvertTo-Json) | ConvertTo-Json -Depth 6
-```
+# Backend test suite (71 unit & API integration tests, 0 external API calls)
+.\.venv\Scripts\python.exe -m pytest backend\tests\ -q
 
-Örnek yanıt yapısı:
-```json
-{
-  "question": "According to the financial policy, how should we review the detected anomalies?",
-  "intent": "anomaly_analysis",
-  "intents": ["anomaly_analysis", "document_search"],
-  "is_multi_intent": true,
-  "intent_confidence": 0.95,
-  "intent_method": "rule_based",
-  "answer": "Based on the financial policy and verified analytics data... (Source: sample_financial_policy.txt, Section 3 & 4)",
-  "sources": [{ "document_name": "sample_financial_policy.txt", "page_number": null, "similarity_score": 0.801163 }],
-  "analytical_data": { "anomaly_analysis": { "anomaly_count": 570, "evaluation": { "metrics": { "pr_auc": 0.1475 } } } },
-  "provider": "gemini",
-  "model": "gemini-3.5-flash-lite",
-  "token_usage": { "prompt_tokens": 2764, "completion_tokens": 298, "total_tokens": 3062 },
-  "status": "completed",
-  "warnings": [],
-  "error": null
-}
+# Frontend TypeScript check & production build
+cd frontend
+npx tsc --noEmit
+npm run build
 ```
 
 ---
 
-## Testleri Çalıştırma
+## API Overview (17 Endpoints)
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest backend\tests\ -v
-```
+Full interactive OpenAPI documentation is available at `http://127.0.0.1:8000/docs`.
 
-Tüm 55 birim ve entegrasyon testi mock LLM/embedding ve bellek içi SQLite + Qdrant ile çalışır; harici API kotası harcamaz ve PostgreSQL'deki **Dataset ID 1** verisine dokunmaz.
+| Domain | Method | Endpoint | Purpose |
+|---|---|---|---|
+| **Health** | `GET` | `/health` | API and PostgreSQL connectivity status |
+| **Datasets** | `GET` | `/api/v1/datasets` | List ingested datasets and analysis status |
+| | `POST` | `/api/v1/datasets/upload` | Upload, validate, and bulk-ingest CSV via PostgreSQL `COPY` |
+| | `GET` | `/api/v1/datasets/{id}/summary` | Dataset schema, duplicate counts, class split, and limitations |
+| **Analytics** | `GET` | `/api/v1/datasets/{id}/financial-analysis` | 10 financial metrics, percentiles, 8 amount brackets, 48h hourly breakdown |
+| **Anomalies** | `POST` | `/api/v1/datasets/{id}/anomalies/detect` | Trigger Isolation Forest anomaly scoring run |
+| | `GET` | `/api/v1/datasets/{id}/anomalies/runs` | List historical anomaly runs for a dataset |
+| | `GET` | `/api/v1/datasets/{id}/anomalies` | Paginated anomaly records sorted by descending anomaly score |
+| | `GET` | `/api/v1/datasets/{id}/anomalies/evaluation` | Confusion matrix (`TP/FP/FN/TN`), Precision, Recall, F1, PR-AUC, ROC-AUC, Precision@K |
+| **RAG Documents** | `POST` | `/api/v1/documents/upload` | Validate & store PDF/TXT with UUID filename and DB metadata |
+| | `GET` | `/api/v1/documents` | List uploaded documents and indexing status |
+| | `GET` | `/api/v1/documents/{doc_id}` | Inspect document metadata, page count, and chunk count |
+| | `POST` | `/api/v1/documents/{doc_id}/index` | Extract text, chunk with overlap, embed, and upsert into Qdrant |
+| | `POST` | `/api/v1/documents/search` | Semantic passage retrieval with document/page references and cosine scores |
+| **AI Assistant** | `POST` | `/api/v1/assistant/query` | Hybrid multi-intent routing + grounded LLM synthesis with citations & evidence |
+| **AI Insights** | `GET` | `/api/v1/insights` | Automated financial, anomaly, trend, and ML benchmark insights (`use_llm=false` supported) |
+| **Decision Support** | `GET` | `/api/v1/decision-support` | Statistical risk assessment (`Wilson`/`Bonferroni`), risk index, and prioritized actions |
 
 ---
 
-## Mevcut Sınırlamalar ve Gelecek İyileştirmeler
+## Dataset Source & Known Limitations
 
-1. **Durumsuz (Stateless) Asistan (3. Gün İlk Sürüm):** Her `/assistant/query` isteği bağımsız işlenir; kullanıcı bazlı çok turlu sohbet geçmişi (*conversation memory*) ilerleyen aşamalar için planlanmıştır.
-2. **Taranmış / Görsel PDF'ler (OCR Sınırlaması):** `PyMuPDF` yalnızca gömülü metin katmanını okur; görsel PDF'ler için OCR (ör. Tesseract) gelecek iyileştirmedir.
-3. **Sayısal Hesaplama ve SQL Güvenliği:** LLM ham işlem satırlarından hesaplama yapmaz ve kullanıcı prompt'undan serbest SQL üretmez; tüm sayısal metrikler doğrulanmış Python/Pandas/PostgreSQL servislerinden sağlanır.
-4. **`V1–V28` Anonimliği & Anomali ≠ Fraud:** `V1–V28` PCA bileşenleri için iş anlamı uydurulmaz; Isolation Forest istatistiksel aykırı değer tespit eder (doğrulanmış fraud değildir) ve sınıf dengesizliği (%0.1727 fraud) nedeniyle PR-AUC, Precision, Recall ve F1-score ile değerlendirilir.
-5. **Windows PowerShell 5.1 Türkçe Karakter Notu:** PowerShell 5.1 varsayılan konsol kodlaması UTF-8 JSON çıktısında Türkçe karakterleri bozuk gösterebilir (API yanıtı gerçekte saf UTF-8'dir; Swagger UI'da veya `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` sonrasında düzgün görünür).
+- **Dataset Source:** Kaggle / ULB Machine Learning Group — [Credit Card Fraud Detection (`mlg-ulb/creditcardfraud`)](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) (`284,807` transactions, `492` confirmed fraud = `0.1727%`).
+- **PCA Anonymization (`V1–V28`):** Features `V1–V28` are PCA-transformed; no cardholder ID, merchant category, geography, or device fingerprint exists.
+- **Unitless Gross Flow (No Currency):** The dataset contains no currency column. Amounts are displayed without `$`/`€` symbols and represent gross transaction flow — **never** institutional revenue or profit.
+- **48-Hour Relative Time Window:** `Time` records elapsed seconds from the first transaction without calendar dates or time zones. Hourly spikes are intra-window observations, not proven seasonal trends.
+- **Anomaly ≠ Confirmed Fraud:** Unsupervised Isolation Forest identifies statistical outliers for analyst review, not verified fraudulent activity.
+- **Scanned Image PDFs (OCR):** `PyMuPDF` extracts embedded text layers; image-only scanned PDFs raise a clear validation error and require OCR preprocessing.
+- **Stateless Assistant:** `/api/v1/assistant/query` processes each request statelessly (conversation history is managed client-side per session).
+
+---
+
+## Future Improvements
+
+1. **One-Command Docker Compose Stack:** Bundle PostgreSQL, Qdrant, FastAPI, and Nginx/React into a single `docker compose up` workflow.
+2. **OCR Support for Scanned PDFs:** Add Tesseract or Vision OCR fallback for image-only financial statements and regulatory scans.
+3. **Authentication & RBAC:** Add OAuth2/JWT user authentication, role-based access control, and persistent per-user assistant chat threads.
+4. **Streaming & Shadow-Mode Scoring:** Score live transaction streams with dual-layer shadow evaluation (`XGBoost` + `Improved Isolation Forest`) and drift alerting.
+5. **Frontend Bundle Code-Splitting:** Configure `vite.config.ts` `manualChunks` to split Recharts and Markdown vendors into lazy-loaded chunks.
